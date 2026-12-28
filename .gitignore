@@ -1,5 +1,6 @@
 # Gradle files
 .gradle/
+CLAUDE.md
 build/
 .kotlin/
 
