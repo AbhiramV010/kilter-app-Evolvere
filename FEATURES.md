@@ -4,16 +4,16 @@ Kilter is an Android app for students. It learns what is usual for one person fr
 
 It never diagnoses. It only describes changes compared with the person's own usual.
 
-This file describes what the code does today.
+This file describes what the code does. Setup is in [README.md](README.md).
 
 ## 1. App flow
 
 | Order | Screen | Shown when |
 |---|---|---|
 | 1 | Sign in / Sign up | Nobody is signed in |
-| 2 | Consent | Signed in, consent not recorded |
+| 2 | Consent | Signed in, consent or age not recorded |
 | 3 | Connect | Consent recorded, no data source chosen |
-| 4 | Today, History, Settings tabs, plus Check-in and Delete my data | A data source is set |
+| 4 | Today, Tools, History and Settings tabs, plus Check-in, the five tools and Delete my data | A data source is set |
 
 - Guards in `app/_layout.tsx` choose the screen from the signed-in user and their `users/{uid}` document. When either changes, the app moves on by itself.
 - A spinner shows until both are known, so the wrong screen never flashes up.
@@ -35,9 +35,12 @@ There is no Google sign-in for accounts. Google is only used to connect Fitbit d
 
 ## 3. Consent
 
-File: `app/consent.tsx`
+Files: `app/consent.tsx`, `src/lib/consent.ts`
 
-Shown once, before any data is connected. It covers what is read, why, where it is stored, what is sent to Gemini, how to delete it, and that Kilter is not a medical device. "I understand, continue" saves `consentedAt`, and the screen does not come back unless the data is deleted.
+- Shown before any data is connected. It covers what is read, why, where it is stored, what is sent to Gemini, the crisis check, how to delete everything, and that Kilter is not a medical device.
+- **Asks "Are you 18 or older?"** Either answer is fine. Under 18, Gemini is never called.
+- Saves `consentedAt`, `isAdult` and `consentScope`.
+- Shows again for accounts that were never asked their age, or that agreed before real numbers could be sent (if the paid Gemini setting is later turned on).
 
 ## 4. Data sources
 
@@ -45,11 +48,11 @@ Files: `app/connect.tsx`, `src/lib/sync.ts`
 
 There are three sources. Check-ins are kept when the source changes.
 
-| Choice | Source | What happens to stored days |
+| Choice on Connect | Source | What happens to stored days |
 |---|---|---|
 | Connect Fitbit | `google-health` | Replaced by the import, but only once it has returned data. Sleep the user typed in is kept |
 | I don't have a wearable | `manual` | Real days are kept, demo days are removed |
-| Demo month | `demo` | Replaced. The app asks first if there is typed-in sleep |
+| Just looking? (a demo month) | `demo` | Replaced. The app asks first if there is typed-in sleep |
 
 New days are written before old ones are removed, so a lost connection can't leave the user with nothing.
 
@@ -65,6 +68,7 @@ File: `src/lib/googleHealth.ts`
 - **No data returned:** Connect explains that the Fitbit may not have synced. Stored days are not touched. The source is set to Fitbit unless demo days are stored, which would then be mislabelled.
 - **Expired or revoked login:** the user goes back to Connect. The message explains that Google requires a new sign-in every 7 days while the app is in testing mode.
 - **Cancelled login:** a short message, and the user can try again.
+- While Google sign-in is in testing mode, only listed test users can connect.
 - There is no client secret in the app.
 
 ### Manual sleep entry
@@ -74,16 +78,16 @@ Files: `src/components/SleepEntry.tsx`, `src/lib/manualSleep.ts`
 - Today asks "How long did you sleep last night?" until that day's sleep is saved. It can be changed later the same day.
 - Hours and minutes (in steps of 5) start at the user's usual sleep, or 8 hours before there is one. The most is 16 hours.
 - Heart rate and HRV say "Connect a device to see this" and open Connect.
-- The baseline and flags work from sleep alone.
+- The usual values and flags work from sleep alone.
 - If a Fitbit is connected later, its sleep wins where it has some. Otherwise the typed-in sleep stays.
 
 ### Demo data
 
 File: `src/lib/demoData.ts`
 
-Three made-up months of 30 days. No Google login needed.
+Three made-up months of 30 days. No Fitbit or Google login needed.
 
-| Scenario | Days | Flag |
+| Demo month | Days | Flag |
 |---|---|---|
 | Steady month | 30 usual days | No |
 | Exam crunch | 26 usual days, then 4 off | Yes |
@@ -93,7 +97,7 @@ Three made-up months of 30 days. No Google login needed.
 - A fixed seed gives the same numbers every time. If the app is opened on a later day, the month is rebuilt to end today.
 - Today shows a "Demo data" label.
 
-## 5. Baseline rules
+## 5. Rules for "usual"
 
 Files: `src/lib/baseline.ts` (pure functions), `src/config/thresholds.ts` (every number)
 
@@ -112,7 +116,7 @@ These are starting points for testing, not clinical cutoffs.
 - **Usual value:** the median of each metric over the 28 calendar days ending on the newest day with data. Missing values are ignored.
 - **Off day:** any one metric crosses its threshold. Only the direction in the table counts, so extra sleep is never off.
 - **Missing values** never count as off. A missing day breaks the streak.
-- **Flagged:** at least 10 days have data, and the 3 calendar days ending on the newest day are all off. That newest day must be today or yesterday, so an old streak never flags.
+- **Flagged:** at least 10 days have data, and at least 3 calendar days in a row, ending on the newest day, are off. That newest day must be today or yesterday, so an old streak never flags.
 - **Usual range:** the threshold on the watched side, mirrored on the other side. Charts and labels use it.
 
 ## 6. Today
@@ -131,42 +135,71 @@ File: `app/(tabs)/today.tsx`
 
 ## 7. Check-in
 
-File: `app/check-in.tsx`
+Files: `app/check-in.tsx`, `src/lib/checkInRouter.ts`
 
-1. Pick a mood from 1 to 5: Very low, Low, Okay, Good, Very good. The chosen word shows in large type. This is required.
-2. Add an optional note of up to 500 characters.
-3. See a short summary and suggested resources, which open in the browser.
+1. Pick a mood from 1 to 5: Very low, Low, Okay, Good, Very good. This is required.
+2. **What's going on?** (optional, any number): Sleep, School, People, Worry, Low energy, Not sure, I don't feel safe.
+3. Add an optional note of up to 500 characters.
+4. See a short summary, one main button for a tool, a reason, and a smaller backup link. Nothing opens by itself.
 
-At mood 1, 9-8-8 and Kids Help Phone always come first, above the summary, with buttons to call or text. They come from the app itself, so nothing Gemini returns can change them (`src/lib/checkInResult.ts`). They also show while the summary is loading and if it fails.
+With demo data the screen says "Demo: use made-up answers".
 
-The check-in is saved with its date, mood, note, summary and resource ids. If saving fails, the result still shows with a warning.
+### Crisis screen
 
-## 8. Gemini summary
+Files: `src/lib/crisis.ts`, `src/config/crisisPhrases.ts`
 
-File: `src/lib/gemini.ts`
+Mood 1, "I don't feel safe", or a crisis phrase in the note (English and some French) opens "Talk to someone now", with buttons to call or text 9-8-8 and Kids Help Phone, and a line about 9-1-1. This is plain code on the phone, with no network needed. Gemini is not called and nobody is alerted.
+
+The check-in is saved after the result is on screen. If saving fails, the result still shows with a warning.
+
+## 8. Gemini router
+
+Files: `src/lib/gemini.ts`, `src/lib/checkInRouter.ts`, `src/config/routes.ts`
+
+**When Gemini is called:** only for users who said they are 18 or older, and only on demo data unless `EXPO_PUBLIC_GEMINI_PAID=1`. Never on web, and never after a crisis check.
 
 - Uses Firebase AI Logic with the model `gemini-3.1-flash-lite`. The Gemini key is not in the app.
-- Firebase App Check protects the calls: the debug provider in dev builds, Play Integrity in release builds.
-- **Sent:** the last 7 days of numbers without dates, the usual values, the mood score, and resource ids with titles.
+- Firebase App Check: the debug provider in dev builds, Play Integrity in release builds.
+- **Sent:** the mood score, the options picked, the last 7 days of numbers without dates, the usual values, and the five destinations.
 - **Never sent:** name, email or the note.
-- **Prompt rules:** describe patterns only, never diagnose, guess causes or give medical advice, stay under 40 words, be kind, and pick 2 or 3 resources.
+- **Prompt rules:** describe patterns only, never diagnose, guess causes or give medical advice, keep the summary under 40 words, be kind.
+- **Asked for:** `{ summary, primaryRouteId, backupRouteId, reason }`.
 
-Every reply is checked before it is shown:
+**Every reply is checked:**
 
-- It must be valid JSON with a summary and a list of resource ids.
-- A summary containing a diagnostic word, such as "disorder" or "insomnia", is thrown away.
-- Summaries over 40 words are cut.
-- Unknown and repeated resource ids are dropped. At most 3 are shown, and defaults are added if there are fewer than 2.
+- It must be valid JSON with a non-empty summary and reason.
+- Both ids must be in the list, and different.
+- A reply naming a condition, such as "disorder" or "insomnia", is thrown away.
+- A reason of 15 words or more is thrown away. A summary over 40 words is cut.
 
-If the call or the check fails, the user sees a fixed fallback message with Good2Talk and Kids Help Phone.
+**Lookup table**, used when Gemini isn't allowed or anything fails:
 
-## 9. Resources
+| Picked | Suggests |
+|---|---|
+| Sleep | Wind-down |
+| School, Worry | Brain dump |
+| People | Reach out |
+| Low energy | Reset |
+| Not sure | Resources |
+| Nothing | Reset |
 
-Files: `src/config/resources.ts`, `scripts/seed-resources.mjs`
+With several picks, the first in screen order is the main suggestion and the next different one is the backup. Otherwise the backup is Resources (or Reset if Resources is the main one).
 
-A fixed list of 10 Canadian and general resources covering crisis lines, someone to talk to, skills, sleep, activity and learning. Gemini can only choose from this list.
+## 9. Tools
 
-The app reads the list from Firestore and uses the bundled copy if that is empty or unreachable. `npm run seed:resources` writes it to Firestore, because the app itself cannot.
+The Tools tab lists the same five destinations the router can suggest (`src/config/routes.ts`).
+
+| Tool | File | What it does |
+|---|---|---|
+| Wind-down | `app/wind-down.tsx` | Set tonight's bedtime (starts at 10:30 pm, steps of 15 min) and tick off three things. No reminder is set |
+| Brain dump | `app/brain-dump.tsx` | Write worries and sort each into Today, Later or Let go. Kept in memory only, gone on close |
+| Reach out | `app/reach-out.tsx` | Edit a draft text, then open the messages app with no recipient filled in. Nothing sends by itself |
+| Reset | `app/reset.tsx` | 2 minutes of breathing, 4 seconds in and 6 out, with a countdown and Stop. The circle stays still when reduce motion is on |
+| Resources | `app/resources.tsx` | 10 Canadian and general services that open in the browser |
+
+Nothing from Wind-down, Brain dump, Reach out or Reset is saved.
+
+The resource list is read from Firestore, with a bundled copy (`src/config/resources.ts`) if that is empty or unreachable. `npm run seed:resources` writes it to Firestore, because the app itself cannot.
 
 ## 10. History
 
@@ -215,23 +248,24 @@ Files: `src/theme.ts`, `src/components/`
 
 | Path | Fields |
 |---|---|
-| `users/{uid}` | `displayName`, `source`, `demoScenario`, `baseline`, `consentedAt`, `updatedAt` |
+| `users/{uid}` | `displayName`, `source`, `demoScenario`, `baseline` (the usual values), `consentedAt`, `isAdult`, `consentScope`, `updatedAt` |
 | `users/{uid}/days/{YYYY-MM-DD}` | `date`, `sleepMin`, `restingHr`, `hrv`, `source` (`google-health`, `manual` or `demo`) |
-| `users/{uid}/checkins/{id}` | `date`, `mood`, `note`, `summary`, `resourceIds` |
+| `users/{uid}/checkins/{id}` | `date`, `mood`, `options`, `note`, `summary`, `primaryRouteId`, `backupRouteId`, `sample` |
 | `resources/{id}` | `title`, `url`, `category` |
 
-`firestore.rules` lets users read and write only their own `users/{uid}` data. Signed-in users can read resources, and nobody can write them from the app. Everything else is denied. The rules do not restrict which source values are used.
+`firestore.rules` lets users read and write only their own `users/{uid}` data, and checks the values written. Check-ins can be added or deleted but not changed. Signed-in users can read resources, and nobody can write them from the app. Everything else is denied.
 
 ## 15. Developer features
 
 - **Local emulators:** `npm run emulators` with `EXPO_PUBLIC_USE_FIREBASE_EMULATORS=1` runs Auth and Firestore locally, in dev builds only.
 - **Config check:** the app stops with a clear error if a Firebase value is missing from `.env`.
 - **Windows build fix:** `plugins/withWindowsLongPathCMake.js` uses CMake 3.31.6 when it is installed, to avoid long-path errors.
-- **Tests:** `npm test` covers the baseline rules, demo scenarios, manual sleep, Fitbit import, crisis lines, deleting, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
+- **Tests:** `npm test` covers the usual-value rules, demo months, manual sleep, Fitbit import, crisis checks, check-in routing, the tools, deleting, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
 
 ## 16. Current limits
 
-- Android is the main target. On web, check-ins always use the fallback summary.
+- Android is the main target. iOS is not set up. On web there is no Gemini, so check-ins use the lookup table.
+- The Today screen offers one check-in per day.
 - Sleep can only be typed in for today, not for earlier nights.
 - Data only syncs while the app is open. There are no notifications.
 - Notes are saved but not shown anywhere in the app.

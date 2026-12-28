@@ -113,7 +113,7 @@ export function compareToUsual(
 
 const hasData = (day: DayMetrics) => METRICS.some((key) => day[key] != null);
 
-/** Days that have at least one value. Used for the "learning your baseline" countdown. */
+/** Days that have at least one value. Used for the "learning your usual" countdown. */
 export function countDaysWithData(days: DayMetrics[]): number {
   return normalize(days).filter(hasData).length;
 }
