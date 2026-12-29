@@ -12,14 +12,24 @@ const calls: string[] = [];
 describe('deleteEverything', () => {
   beforeEach(() => {
     calls.length = 0;
-    const steps = { password: confirmPassword, google: disconnectGoogleHealth, data: deleteAllUserData, account: deleteAccount };
+    const steps = { password: confirmPassword, data: deleteAllUserData, account: deleteAccount };
     for (const [name, step] of Object.entries(steps)) jest.mocked(step).mockImplementation(async () => void calls.push(name));
+    jest.mocked(disconnectGoogleHealth).mockImplementation(async () => {
+      calls.push('google');
+      return true;
+    });
   });
 
   it('checks the password, then deletes the data, then the account', async () => {
     await deleteEverything('u1', 'secret', () => calls.push('confirmed'));
     expect(confirmPassword).toHaveBeenCalledWith('secret');
     expect(calls).toEqual(['password', 'confirmed', 'google', 'data', 'account']);
+  });
+
+  it('still deletes everything when Google cannot be reached, and says so', async () => {
+    jest.mocked(disconnectGoogleHealth).mockResolvedValueOnce(false);
+    expect(await deleteEverything('u1', 'secret', () => {})).toBe(false);
+    expect(calls).toEqual(['password', 'data', 'account']);
   });
 
   it('deletes nothing when the password is wrong', async () => {

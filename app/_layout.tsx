@@ -3,9 +3,10 @@ import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Appearance, View } from 'react-native';
+import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { LoadingScreen } from '../src/components/ui';
+import { Body, Button, LoadingScreen, Screen, Title } from '../src/components/ui';
+import { signOut } from '../src/lib/auth';
 import { hasConsented } from '../src/lib/consent';
 import { SessionProvider, useSession } from '../src/lib/session';
 import { colors } from '../src/theme';
@@ -14,11 +15,22 @@ import { colors } from '../src/theme';
 Appearance.setColorScheme?.('dark');
 
 function RootStack() {
-  const { user, profile, leaving } = useSession();
+  const { user, profile, unreachable, retry, leaving } = useSession();
 
   // Wait until we know who's signed in and what their profile says, so no screen flashes up wrongly.
   if (leaving) return <LoadingScreen label="Deleting your data…" />;
-  if (user === undefined || (user && profile === undefined)) return <LoadingScreen />;
+  if (user === undefined) return <LoadingScreen />;
+  if (user && profile === undefined) {
+    if (!unreachable) return <LoadingScreen />;
+    return (
+      <Screen>
+        <Title>Can't load your account</Title>
+        <Body muted>Check your internet connection. Kilter opens by itself once it gets through.</Body>
+        <Button title="Try again" onPress={retry} />
+        <Button title="Sign out" variant="link" onPress={signOut} />
+      </Screen>
+    );
+  }
 
   const signedIn = !!user;
   const consented = hasConsented(profile);
@@ -43,12 +55,15 @@ function RootStack() {
         <Stack.Screen name="reach-out" />
         <Stack.Screen name="reset" />
         <Stack.Screen name="resources" />
-        <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
         <Stack.Screen name="index" />
       </Stack.Protected>
       {/* Reachable while connected too: for an expired Fitbit login or switching source. */}
       <Stack.Protected guard={signedIn && consented}>
         <Stack.Screen name="connect" />
+      </Stack.Protected>
+      {/* Needs nothing but a sign-in, so people can leave without agreeing or connecting first. */}
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );
@@ -62,14 +77,18 @@ export default function RootLayout() {
     Fraunces_600SemiBold,
   });
   // If a font can't load, carry on with the system font rather than blocking the app.
-  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.surface }} />;
+  const ready = fontsLoaded || !!fontError;
 
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <StatusBar style="light" />
-        <RootStack />
-      </SessionProvider>
+      <StatusBar style="light" />
+      {ready ? (
+        <SessionProvider>
+          <RootStack />
+        </SessionProvider>
+      ) : (
+        <LoadingScreen />
+      )}
     </SafeAreaProvider>
   );
 }

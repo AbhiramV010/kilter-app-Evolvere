@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AccountLinks } from '../src/components/AccountLinks';
 import { Body, Button, Choice, Notice, Screen, Title } from '../src/components/ui';
 import { GEMINI_PAID } from '../src/config/ai';
 import { recordConsent } from '../src/lib/data';
@@ -49,20 +50,23 @@ export default function Consent() {
       <View>
         <Section heading="What we read">
           Three numbers per day from your Fitbit, through Google Health, with read-only access: minutes asleep, resting
-          heart rate, and heart rate variability (HRV). Without a Fitbit, you can enter your sleep yourself or try made-up demo data.
+          heart rate, and heart rate variability (HRV). Google's permission covers more health data than that and shares
+          your Google name and email. Kilter doesn't read or keep the rest. Without a Fitbit, you can enter your sleep
+          yourself or try made-up demo data.
         </Section>
         <Section heading="Why">
           To learn what's usual for you over the last 4 weeks, and to check in if your numbers are off your usual for 3
           days in a row.
         </Section>
         <Section heading="Where it's stored">
-          Daily summaries and your check-ins (mood, what you picked, and optional note) are saved to your account in Google Firebase. Only
-          you can read them. We never store second-by-second heart rate data.
+          Your email, first name (if you gave one), age answer, daily summaries and check-ins (mood, what you picked, and
+          optional note) are saved to your account in Google Firebase. Other people using Kilter can't see them, but the
+          people who run Kilter could. We never store second-by-second heart rate data.
         </Section>
         <Section heading="Check-in suggestions">{GEMINI_PAID ? AI_TEXT.paid : AI_TEXT.free}</Section>
         <Section heading="If you might be in crisis">
-          If you pick the lowest mood or "I don't feel safe", or your note has certain words in it, Kilter shows crisis
-          lines straight away. That check happens on your phone, not with AI. Nobody is alerted.
+          If you pick the lowest mood or "I don't feel safe", or a check-in note or brain dump has certain words in it,
+          Kilter shows crisis lines straight away. That check happens on your phone, not with AI. Nobody is alerted.
         </Section>
         <Section heading="How to delete it">
           Settings → Delete my data erases everything we've stored, including your account. Settings → Disconnect Fitbit stops
@@ -80,6 +84,8 @@ export default function Consent() {
         <Choice role="radio" label="No, under 18" selected={isAdult === false} onPress={() => setIsAdult(false)} />
       </View>
       {error && <Notice>{error}</Notice>}
+      <Text style={styles.text}>Rather not? You can leave without agreeing.</Text>
+      <AccountLinks disabled={busy} />
     </Screen>
   );
 }

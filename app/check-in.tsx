@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CrisisLines } from '../src/components/CrisisLines';
 import { closeScreen } from '../src/components/ToolScreen';
-import { Body, Button, Choice, CloseBar, Notice, Screen, Title } from '../src/components/ui';
+import { Button, Choice, CloseBar, LoadingScreen, Notice, Screen } from '../src/components/ui';
 import { CHECK_IN_OPTIONS, type OptionId } from '../src/config/checkInOptions';
 import { routeById } from '../src/config/routes';
-import { evaluate } from '../src/lib/baseline';
+import { loadCheckInNumbers } from '../src/lib/checkInNumbers';
 import { routeCheckIn, type CheckInOutcome } from '../src/lib/checkInRouter';
-import { loadDays, saveCheckIn } from '../src/lib/data';
-import { addDays, dateRange, todayKey } from '../src/lib/dates';
+import { needsCrisisScreen } from '../src/lib/crisis';
+import { saveCheckIn } from '../src/lib/data';
+import { todayKey } from '../src/lib/dates';
 import { useSession } from '../src/lib/session';
 import { card, colors, ripple, shape, spacing, type } from '../src/theme';
 
@@ -24,20 +25,6 @@ const MOODS = [
 const CRISIS_SUMMARY = 'You were shown people you can talk to any time.'; // what History shows for it
 const appBar = <CloseBar onClose={closeScreen} />;
 
-/** The last 7 days up to the newest one, and the usual values Today shows. */
-async function loadNumbers(uid: string) {
-  const today = todayKey();
-  const days = await loadDays(uid, addDays(today, -40));
-  const byDate = new Map(days.map((d) => [d.date, d]));
-  const newest = days.at(-1)?.date ?? today;
-  return {
-    baseline: evaluate(days, today).baseline,
-    last7: dateRange(addDays(newest, -6), newest).map(
-      (date) => byDate.get(date) ?? { date, sleepMin: null, restingHr: null, hrv: null },
-    ),
-  };
-}
-
 export default function CheckIn() {
   const { user, profile } = useSession();
   const isSample = profile?.source === 'demo';
@@ -50,16 +37,21 @@ export default function CheckIn() {
 
   const toggle = (id: OptionId) => setOptions((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
 
+  const answers = { mood, options, note };
+  // Nobody should have to rate their mood before they can get help.
+  const canSubmit = mood != null || needsCrisisScreen(answers);
+
   async function onSubmit() {
-    if (!user || mood == null) return;
+    if (!user || !canSubmit) return;
     const { uid } = user;
     setBusy(true);
     const result = await routeCheckIn(
-      { mood, options, note },
+      answers,
       { isAdult: profile?.isAdult, source: profile?.source },
-      () => loadNumbers(uid),
+      () => loadCheckInNumbers(uid, profile ?? {}),
     );
     setOutcome(result); // shown before saving, so a bad connection never delays the crisis lines
+    if (mood == null) return; // a check-in is only stored with its mood
     try {
       const suggestion = result.kind === 'suggestion' ? result : null;
       await saveCheckIn(uid, {
@@ -78,15 +70,15 @@ export default function CheckIn() {
     }
   }
 
-  const notSaved = saveFailed && <Notice>We couldn't save this check-in. Check your connection.</Notice>;
+  const notSaved = saveFailed && (
+    <Notice>This check-in isn't saved yet. Check your connection and keep Kilter open for a moment.</Notice>
+  );
 
   if (outcome?.kind === 'crisis') {
     return (
-      <Screen top={appBar} bottom={<Button title="Close" variant="secondary" onPress={closeScreen} />}>
-        <Title>Talk to someone now</Title>
-        <Body>You don't have to handle this alone. These lines are free and open 24/7.</Body>
+      // The key gives each state its own scroll position, so this always opens at the top.
+      <Screen key="crisis" top={appBar} bottom={<Button title="Close" variant="secondary" onPress={closeScreen} />}>
         <CrisisLines />
-        <Body muted>If you or someone else is in immediate danger, call 9-1-1.</Body>
         {notSaved}
       </Screen>
     );
@@ -96,7 +88,7 @@ export default function CheckIn() {
     const primary = routeById(outcome.primaryRouteId);
     const backup = routeById(outcome.backupRouteId);
     return (
-      <Screen top={appBar} bottom={<Button title="Done" variant="link" onPress={closeScreen} />}>
+      <Screen key="result" top={appBar} bottom={<Button title="Done" variant="link" onPress={closeScreen} />}>
         <Text style={[styles.summary, styles.summaryBlock]}>{outcome.summary}</Text>
         {notSaved}
         <View style={styles.suggestion}>
@@ -111,12 +103,15 @@ export default function CheckIn() {
     );
   }
 
+  // Replaces the form, so an answer added while waiting can't be missed.
+  if (busy) return <LoadingScreen label="Finding something that could help…" />;
+
   return (
     <Screen top={appBar}>
       {isSample && <Notice tone="info">Demo: use made-up answers</Notice>}
       <Text style={styles.heading}>How are you feeling today?</Text>
       <Text style={[styles.chosen, mood == null && { color: colors.onSurfaceVariant }]} accessibilityLiveRegion="polite">
-        {MOODS.find((m) => m.value === mood)?.label ?? 'Pick a number'}
+        {MOODS.find((m) => m.value === mood)?.label ?? 'Pick one'}
       </Text>
       <View style={styles.moods} accessibilityRole="radiogroup">
         {MOODS.map((m) => (
@@ -149,13 +144,13 @@ export default function CheckIn() {
         onChangeText={setNote}
         multiline
         maxLength={500}
-        placeholder="Only you can see this. It's never sent to AI."
+        placeholder="Saved to your account. Never sent to AI."
         placeholderTextColor={colors.onSurfaceVariant}
         cursorColor={colors.primary}
         style={styles.note}
         accessibilityLabel="Optional note"
       />
-      <Button title="Check in" onPress={onSubmit} loading={busy} disabled={mood == null} />
+      <Button title="Check in" onPress={onSubmit} disabled={!canSubmit} />
     </Screen>
   );
 }

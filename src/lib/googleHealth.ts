@@ -8,7 +8,7 @@
 //
 // Data: three daily summaries, read with
 //   GET https://health.googleapis.com/v4/users/me/dataTypes/{type}/dataPoints?filter=...
-// - sleep                          -> sleep.summary.minutesAsleep, dated by when the sleep ended
+// - sleep (dataPoints:reconcile)   -> sleep.summary.minutesAsleep, dated by when the sleep ended
 // - daily-resting-heart-rate       -> dailyRestingHeartRate.beatsPerMinute
 // - daily-heart-rate-variability   -> dailyHeartRateVariability.averageHeartRateVariabilityMilliseconds (RMSSD)
 // Only these per-day numbers are kept. No raw heart rate samples are requested or stored.
@@ -16,8 +16,10 @@
 //       /health/reference/rest/v4/users.dataTypes.dataPoints
 
 import { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
+import { Platform } from 'react-native';
 import { addDays, dateRange } from './dates';
 import type { DayMetrics } from './types';
+import { withTimeout } from './withTimeout';
 
 /** Read-only scopes: sleep, and health metrics (resting heart rate + HRV). Nothing else. */
 export const HEALTH_SCOPES = [
@@ -28,22 +30,23 @@ export const HEALTH_SCOPES = [
 const API_BASE = 'https://health.googleapis.com/v4/users/me/dataTypes';
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20; // safety stop so a bad nextPageToken can't loop forever
+const REQUEST_LIMIT_MS = 20_000;
+
+/** A problem with a message that is written for the user. */
+export class GoogleHealthError extends Error {}
 
 /** The connection is gone (expired, revoked, or never made): send the user back to Connect. */
-export class GoogleHealthAuthError extends Error {
+export class GoogleHealthAuthError extends GoogleHealthError {
   constructor(message = 'Your Fitbit connection has expired. Please connect again.') {
     super(message);
-    this.name = 'GoogleHealthAuthError';
   }
 }
 
-/** The user closed the Google consent screen. */
-export class GoogleHealthCancelledError extends Error {
-  constructor() {
-    super('Connection cancelled.');
-    this.name = 'GoogleHealthCancelledError';
-  }
-}
+const NEEDS_PERMISSION = 'Kilter needs permission to read your sleep and heart data. Please connect again.';
+
+/** For when disconnectGoogleHealth returns false. */
+export const REMOVE_ACCESS_YOURSELF =
+  "Google didn't confirm that Kilter's access was removed. You can remove it yourself at myaccount.google.com/connections.";
 
 let configured = false;
 function configure() {
@@ -55,41 +58,70 @@ function configure() {
 
 /** Interactive: shows Google's account picker and consent screen. Call from a button press. */
 export async function connectGoogleHealth(): Promise<void> {
+  if (Platform.OS === 'web') {
+    throw new GoogleHealthError('Fitbit only connects in the Android app. Here, enter sleep yourself or use demo data.');
+  }
   configure();
-  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }).catch(() => {
+    throw new GoogleHealthError('Connecting a Fitbit needs an up-to-date Google Play services on this phone.');
+  });
   // Start clean so a previous (possibly expired) grant doesn't get in the way.
-  if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
-  try {
-    const response = await GoogleSignin.signIn();
-    if (isCancelledResponse(response)) throw new GoogleHealthCancelledError();
-    // The user can untick scopes on the consent screen; ask again for any that are missing.
-    const granted = response.data.scopes ?? [];
-    if (!HEALTH_SCOPES.every((s) => granted.includes(s))) {
-      const retry = await GoogleSignin.addScopes({ scopes: HEALTH_SCOPES });
-      if (!retry || isCancelledResponse(retry)) throw new GoogleHealthCancelledError();
-    }
-  } catch (e) {
-    if (isErrorWithCode(e) && e.code === statusCodes.SIGN_IN_CANCELLED) throw new GoogleHealthCancelledError();
-    throw e;
+  await forgetGoogleAccount();
+  const response = await GoogleSignin.signIn();
+  if (isCancelledResponse(response)) throw new GoogleHealthError('Connection cancelled. You can try again any time.');
+  // The user can untick scopes on the consent screen; ask again for any that are missing.
+  const granted = response.data.scopes ?? [];
+  if (!HEALTH_SCOPES.every((s) => granted.includes(s))) {
+    const retry = await GoogleSignin.addScopes({ scopes: HEALTH_SCOPES }).catch(() => null); // rejects when the user says no
+    if (!retry || isCancelledResponse(retry)) throw new GoogleHealthAuthError(NEEDS_PERMISSION);
   }
 }
 
-/** Forgets the Google grant on this device and revokes the app's access. */
-export async function disconnectGoogleHealth(): Promise<void> {
+/** Signs Google out of Kilter on this phone. Kilter's permission stays on Google's side. */
+export async function forgetGoogleAccount(): Promise<void> {
+  if (Platform.OS === 'web') return;
   configure();
   try {
-    if (GoogleSignin.hasPreviousSignIn()) {
-      await GoogleSignin.revokeAccess();
-      await GoogleSignin.signOut();
-    }
+    if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
   } catch (e) {
-    if (__DEV__) console.warn('Google disconnect failed (continuing)', e);
+    if (__DEV__) console.warn('Google sign-out failed (continuing)', e);
   }
 }
 
 /**
- * A current access token without showing any UI. Throws GoogleHealthAuthError when the
- * grant is gone. In Google's "testing" mode that happens every 7 days.
+ * Removes Kilter's permission to read Google Health data, and signs Google out on this phone.
+ * Returns false if Google didn't confirm it (no connection, or no Google account on this phone),
+ * so that the user can be told how to remove it themselves.
+ */
+export async function disconnectGoogleHealth(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  configure();
+  let revoked = false;
+  try {
+    if (GoogleSignin.hasPreviousSignIn()) {
+      await withTimeout(GoogleSignin.revokeAccess(), REQUEST_LIMIT_MS);
+      revoked = true;
+    }
+  } catch (e) {
+    if (__DEV__) console.warn('Google did not revoke access (continuing)', e);
+  }
+  await forgetGoogleAccount();
+  return revoked;
+}
+
+// Play services codes for: no network, internal error, interrupted, timed out.
+const TEMPORARY_CODES = ['7', '8', '14', '15'];
+
+/** True for failures that say nothing about the login, so they must not be reported as an expired one. */
+function isTemporary(e: unknown): boolean {
+  if (!isErrorWithCode(e)) return false;
+  if (e.code === statusCodes.IN_PROGRESS || TEMPORARY_CODES.includes(e.code)) return true;
+  return /network|unavailable|internal|time(d )?out/i.test(e.message); // getTokens() only says it in words
+}
+
+/**
+ * A current access token. Google may open its own screen to ask for permission again. Throws
+ * GoogleHealthAuthError when the grant is gone. In Google's "testing" mode that happens every 7 days.
  */
 async function getAccessToken(): Promise<string> {
   configure();
@@ -100,14 +132,14 @@ async function getAccessToken(): Promise<string> {
     if (!accessToken) throw new GoogleHealthAuthError();
     return accessToken;
   } catch (e) {
-    if (e instanceof GoogleHealthAuthError) throw e;
+    if (e instanceof GoogleHealthAuthError || isTemporary(e)) throw e;
     if (__DEV__) console.warn('Google token refresh failed', e);
     throw new GoogleHealthAuthError();
   }
 }
 
 /** One page-by-page list call. Retries once with a fresh token if Google says 401. */
-async function listDataPoints(dataType: string, filter: string): Promise<any[]> {
+async function fetchDataPoints(path: string, filter: string): Promise<any[]> {
   let token = await getAccessToken();
   let retried = false;
   const points: any[] = [];
@@ -115,10 +147,10 @@ async function listDataPoints(dataType: string, filter: string): Promise<any[]> 
 
   for (let page = 0; page < MAX_PAGES; page++) {
     // Built by hand: React Native's URLSearchParams is incomplete.
-    let url = `${API_BASE}/${dataType}/dataPoints?pageSize=${PAGE_SIZE}&filter=${encodeURIComponent(filter)}`;
+    let url = `${API_BASE}/${path}?pageSize=${PAGE_SIZE}&filter=${encodeURIComponent(filter)}`;
     if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
 
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await withTimeout(fetch(url, { headers: { Authorization: `Bearer ${token}` } }), REQUEST_LIMIT_MS);
 
     if (res.status === 401) {
       // The cached token may be stale. Clear it, get a new one, and try this page again once.
@@ -133,9 +165,9 @@ async function listDataPoints(dataType: string, filter: string): Promise<any[]> 
       const body = await res.text();
       // 403 with a scope error means the user didn't grant (or no longer grants) access.
       if (res.status === 403 && /SCOPE|PERMISSION_DENIED/i.test(body) && !/has not been used|is disabled/i.test(body)) {
-        throw new GoogleHealthAuthError('Kilter needs permission to read your sleep and heart data. Please connect again.');
+        throw new GoogleHealthAuthError(NEEDS_PERMISSION);
       }
-      throw new Error(`Google Health API error ${res.status} for ${dataType}: ${body.slice(0, 300)}`);
+      throw new Error(`Google Health API error ${res.status} for ${path}: ${body.slice(0, 300)}`);
     }
 
     const json = await res.json();
@@ -222,9 +254,11 @@ export async function fetchDailyMetrics(start: string, end: string): Promise<Day
   const hrvFilter = `daily_heart_rate_variability.date >= "${start}" AND daily_heart_rate_variability.date < "${endExclusive}"`;
 
   // One at a time rather than in parallel, so a token refresh happens only once.
-  const sleepPoints = await listDataPoints('sleep', sleepFilter);
-  const rhrPoints = await listDataPoints('daily-resting-heart-rate', rhrFilter);
-  const hrvPoints = await listDataPoints('daily-heart-rate-variability', hrvFilter);
+  // "reconcile" merges the copies of one night that several devices or apps recorded; adding up the
+  // plain list would count that night more than once.
+  const sleepPoints = await fetchDataPoints('sleep/dataPoints:reconcile', sleepFilter);
+  const rhrPoints = await fetchDataPoints('daily-resting-heart-rate/dataPoints', rhrFilter);
+  const hrvPoints = await fetchDataPoints('daily-heart-rate-variability/dataPoints', hrvFilter);
 
   if (__DEV__) {
     console.log(`Google Health: ${sleepPoints.length} sleep, ${rhrPoints.length} resting HR, ${hrvPoints.length} HRV points`);

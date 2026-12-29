@@ -21,15 +21,6 @@ export function formatMetric(key: MetricKey, value: number | null): string {
   }
 }
 
-/** Short form for chart axes, e.g. "7h 22m", "62", "45". */
-export function formatAxis(key: MetricKey, value: number): string {
-  if (key === 'sleepMin') {
-    const mins = Math.round(value);
-    return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-  }
-  return String(Math.round(value));
-}
-
 /** Neutral wording: describes the size of a change, never a condition. */
 export function usualText(key: MetricKey, value: number | null, usual: number | null, c: Comparison): string {
   if (value == null) return 'No reading';

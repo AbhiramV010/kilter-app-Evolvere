@@ -1,11 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BarChart, ChartDates, LINE_CHART_INSET, LineChart } from '../../src/components/MetricChart';
 import { Body, Button, LoadingScreen, Notice, Screen, Title } from '../../src/components/ui';
 import { METRICS, computeBaseline, isMetricOff, normalRange } from '../../src/lib/baseline';
 import { addDays, dateRange, shortLabel, todayKey } from '../../src/lib/dates';
-import { formatAxis, formatMetric } from '../../src/lib/format';
+import { formatMetric } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import type { MetricKey } from '../../src/lib/types';
 import { useUserData } from '../../src/lib/useUserData';
@@ -17,12 +16,9 @@ const TABS: Record<MetricKey, string> = { sleepMin: 'Sleep', restingHr: 'Heart r
 export default function History() {
   const isManual = useSession().profile?.source === 'manual';
   const { days, checkIns, loading, refreshing, error, reload } = useUserData();
-  // Today's cards open their own metric here.
+  // Kept in the link, because Today's cards open their own metric here.
   const params = useLocalSearchParams<{ metric?: MetricKey }>();
-  const [metric, setMetric] = useState<MetricKey>('sleepMin');
-  useEffect(() => {
-    if (params.metric && METRICS.includes(params.metric)) setMetric(params.metric);
-  }, [params.metric]);
+  const metric = params.metric && METRICS.includes(params.metric) ? params.metric : 'sleepMin';
 
   if (loading) return <LoadingScreen />;
 
@@ -48,7 +44,7 @@ export default function History() {
             key={key}
             accessibilityRole="tab"
             accessibilityState={{ selected: key === metric }}
-            onPress={() => setMetric(key)}
+            onPress={() => router.setParams({ metric: key })}
             android_ripple={ripple}
             style={[styles.tab, key === metric && styles.tabActive]}
           >
@@ -63,7 +59,7 @@ export default function History() {
           <Button title="Connect a device" variant="secondary" compact onPress={() => router.push('/connect')} />
         </>
       ) : !hasData ? (
-        <Body muted>No readings in the last {CHART_DAYS} days.</Body>
+        !error && <Body muted>No readings in the last {CHART_DAYS} days.</Body>
       ) : (
         <>
           <Text style={styles.usual}>{formatMetric(metric, usual)}</Text>
@@ -74,11 +70,7 @@ export default function History() {
           {metric === 'sleepMin' ? (
             <BarChart points={points} usual={usual} height={240} />
           ) : (
-            <LineChart
-              points={points}
-              band={usual != null ? normalRange(metric, usual) : null}
-              formatValue={(v) => formatAxis(metric, v)}
-            />
+            <LineChart points={points} band={usual != null ? normalRange(metric, usual) : null} />
           )}
           <ChartDates points={points} checkInDates={checkInDates} inset={metric === 'sleepMin' ? 0 : LINE_CHART_INSET} />
           <Text style={styles.key}>
@@ -114,7 +106,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
   tab: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
+    paddingVertical: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceContainerHigh,
@@ -122,7 +115,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tabActive: { backgroundColor: colors.primary, borderRadius: shape.full },
-  tabText: { ...type.bodySmall, color: colors.onSurfaceVariant },
+  tabText: { ...type.bodySmall, color: colors.onSurfaceVariant, textAlign: 'center' },
   usual: { ...type.number, color: colors.onSurface },
   sub: { ...type.body, color: colors.onSurfaceVariant, marginBottom: spacing.lg },
   key: { ...type.caption, color: colors.onSurfaceVariant, marginTop: spacing.md },

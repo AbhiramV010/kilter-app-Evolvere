@@ -35,8 +35,13 @@ export function signOut(): Promise<void> {
   return firebaseSignOut(auth);
 }
 
-export function sendPasswordReset(email: string): Promise<void> {
-  return sendPasswordResetEmail(auth, email.trim());
+/** Succeeds even when no account uses the email, so the form can't be used to find out who has one. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  try {
+    await sendPasswordResetEmail(auth, email.trim());
+  } catch (e) {
+    if (errorCode(e) !== 'auth/user-not-found') throw e;
+  }
 }
 
 /**
@@ -60,10 +65,12 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
   return onAuthStateChanged(auth, callback);
 }
 
+export const errorCode = (error: unknown): string =>
+  typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+
 /** Turns a Firebase Auth error into a message a person can act on. */
 export function authErrorMessage(error: unknown): string {
-  const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-  switch (code) {
+  switch (errorCode(error)) {
     case 'auth/wrong-password':
       return 'Wrong password. Try again, or reset it below.';
     // Newer Firebase projects return this one code for both a wrong password and an
@@ -83,6 +90,8 @@ export function authErrorMessage(error: unknown): string {
       return 'Enter your password.';
     case 'auth/weak-password':
       return 'Use a password with at least 6 characters.';
+    case 'auth/password-does-not-meet-requirements': // only if the Firebase project sets a password policy
+      return 'That password is too simple. Try a longer one with numbers and symbols.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a few minutes and try again.';
     case 'auth/network-request-failed':

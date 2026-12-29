@@ -21,6 +21,7 @@ describe('crisis paths', () => {
   it.each([
     ['the lowest mood', { ...answers, mood: 1 }],
     ["I don't feel safe", { ...answers, options: ['sleep', 'unsafe'] as OptionId[] }],
+    ["I don't feel safe, with no mood picked", { ...answers, mood: null, options: ['unsafe'] as OptionId[] }],
     ['a phrase in the note', { ...answers, mood: 5, note: "I can't go on" }],
   ])('%s shows the crisis screen without Gemini or loading anything', async (_, crisis) => {
     // Even for the user and setting that would otherwise be allowed to use Gemini.
@@ -72,6 +73,18 @@ describe('when Gemini may be used', () => {
     loadNumbers.mockRejectedValueOnce(new Error('offline'));
     expect(await routeCheckIn(answers, adultSample, loadNumbers)).toEqual(fallback);
   });
+});
+
+it('uses the lookup table when Gemini takes too long', async () => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(askGemini).mockReturnValue(new Promise(() => {}));
+    const result = routeCheckIn(answers, adultSample, loadNumbers);
+    await jest.advanceTimersByTimeAsync(12_000);
+    expect(await result).toEqual({ kind: 'suggestion', ...lookUpRoute(['sleep']) });
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 describe('lookup table', () => {

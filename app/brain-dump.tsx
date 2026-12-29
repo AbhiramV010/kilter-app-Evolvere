@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { CrisisLines } from '../src/components/CrisisLines';
 import { ToolScreen } from '../src/components/ToolScreen';
 import { Button, Choice, Field } from '../src/components/ui';
+import { hasCrisisPhrase } from '../src/lib/crisis';
 import { card, colors, spacing, type } from '../src/theme';
 
 const PILES = ['Today', 'Later', 'Let go'] as const;
@@ -27,6 +29,9 @@ export default function BrainDump() {
 
   const move = (id: number, pile: Pile) => setWorries((all) => all.map((w) => (w.id === id ? { ...w, pile } : w)));
 
+  // The same check as the check-in note: on the phone, with nothing saved or sent.
+  const needsHelp = [draft, ...worries.map((w) => w.text)].some(hasCrisisPhrase);
+
   const groups = [
     { title: 'To sort', items: worries.filter((w) => w.pile === null) },
     ...PILES.map((pile) => ({ title: pile, items: worries.filter((w) => w.pile === pile) })),
@@ -36,6 +41,7 @@ export default function BrainDump() {
     <ToolScreen title="Brain dump" intro="Write down what's on your mind, then sort it. Nothing here is saved: it's gone when you close this.">
       <Field label="One worry at a time" value={draft} onChangeText={setDraft} onSubmitEditing={add} maxLength={200} submitBehavior="submit" />
       <Button title="Add" variant="secondary" compact onPress={add} disabled={!draft.trim()} />
+      {needsHelp && <CrisisLines />}
       {groups.map((group) => (
         <View key={group.title} style={styles.group}>
           <Text style={styles.heading} accessibilityRole="header">

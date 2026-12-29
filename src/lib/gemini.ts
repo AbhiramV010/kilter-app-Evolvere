@@ -25,6 +25,7 @@ import type { Baseline, DayMetrics, MetricKey } from './types';
 // Model ids change often; check the Firebase AI Logic "models" page if this one is retired.
 export const GEMINI_MODEL = 'gemini-3.1-flash-lite';
 const MAX_SUMMARY_WORDS = 40;
+const MAX_CHARS = 400;
 const REASON_WORD_LIMIT = 15; // the reason must be shorter than this
 
 export interface GeminiInput {
@@ -56,6 +57,7 @@ export function buildPrompt({ mood, options, last7, baseline }: GeminiInput): st
     'Rules:',
     '- Describe patterns in the numbers only, compared with the usual values. Use phrases like "lower than your usual" or "higher than your usual".',
     '- Never diagnose. Never name or suggest any medical or mental health condition. Never guess causes. Never give medical advice.',
+    '- Never include phone numbers, links, or the names of services, treatments or medicines.',
     `- Keep the summary under ${MAX_SUMMARY_WORDS} words, in two short sentences.`,
     '- Be kind and warm, and acknowledge the mood score gently.',
     '- Choose the screen that fits best as primaryRouteId and a different one as backupRouteId, using only the ids given.',
@@ -75,9 +77,15 @@ export function buildPrompt({ mood, options, last7, baseline }: GeminiInput): st
   ].join('\n');
 }
 
-// A last line of defence: if the model names a condition anyway, don't show it.
-const DIAGNOSTIC_WORDS =
-  /\b(diagnos\w*|disorder\w*|depress\w*|anxiety disorder|bipolar|ptsd|adhd|insomnia|illness|disease|symptom\w*|patholog\w*|clinical\w*)\b/i;
+// A last line of defence: if the model names a condition or gives medical advice anyway, don't show it.
+// These are starts of words, so "diagnos" also covers "diagnosis" and "diagnosed".
+const MEDICAL =
+  /\b(diagnos|disorder|syndrome|illness|disease|infect|condition|symptom|patholog|clinical|(anti)?depress|anxi|panic|bipolar|mania|manic|psych[io]|schizo|ptsd|trauma|ocd|adhd|autis|burn(ing|ed|t)?[-\s]?out|insomni|apno?ea|arrhythmi|tachycardi|hypertens|suicid|self[- ]?harm|sick|flu\b|fever|virus|covid|sleep[- ]depriv|pills?\b|medic|doctor|physician|therap|prescri|melatonin|supplement)/i;
+
+// Phone numbers and links only ever come from this app's own lists: a made-up one could do harm.
+const CONTACT = /https?:|www\.|@|\b[a-z0-9-]+\.(com|ca|org|net|io|gov|edu)\b|\b9[ -]?[18][ -]?[18]\b|\d{5,}|(\d[ ().-]?){7,}/i;
+
+const isUnsafe = (text: string) => text.length > MAX_CHARS || MEDICAL.test(text) || CONTACT.test(text);
 
 const words = (text: string) => text.split(/\s+/);
 
@@ -94,7 +102,7 @@ export function parseGeminiResponse(text: string): Suggestion | null {
   const { summary, primaryRouteId, backupRouteId, reason } = reply as Record<string, unknown>;
   if (typeof summary !== 'string' || !summary.trim() || typeof reason !== 'string' || !reason.trim()) return null;
   if (!isRouteId(primaryRouteId) || !isRouteId(backupRouteId) || primaryRouteId === backupRouteId) return null;
-  if (DIAGNOSTIC_WORDS.test(summary) || DIAGNOSTIC_WORDS.test(reason)) return null;
+  if (isUnsafe(summary) || isUnsafe(reason)) return null;
   if (words(reason.trim()).length >= REASON_WORD_LIMIT) return null;
 
   // Enforce the summary's word limit even if the model ignored it.

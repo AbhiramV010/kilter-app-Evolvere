@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { List, ListRow, Notice, Screen, Title } from '../../src/components/ui';
 import { signOut } from '../../src/lib/auth';
 import { updateUserDoc } from '../../src/lib/data';
-import { disconnectGoogleHealth } from '../../src/lib/googleHealth';
+import { REMOVE_ACCESS_YOURSELF, disconnectGoogleHealth } from '../../src/lib/googleHealth';
 import { useSession } from '../../src/lib/session';
 import type { DataSource } from '../../src/lib/types';
 
@@ -25,7 +26,9 @@ export default function Settings() {
     setBusy('disconnect');
     setError(null);
     try {
-      if (isFitbit) await disconnectGoogleHealth(); // revokes Kilter's Google access
+      const revoked = await disconnectGoogleHealth();
+      // Shown before the write: offline, the write only fails once this screen has already closed.
+      if (!revoked) Alert.alert('Fitbit disconnected', `Kilter has stopped reading your Fitbit data. ${REMOVE_ACCESS_YOURSELF}`);
       // Clearing the source closes the tabs; the guards in _layout.tsx then open Connect.
       await updateUserDoc(uid, { source: null });
     } catch {
@@ -57,17 +60,17 @@ export default function Settings() {
           title={isFitbit ? 'Disconnect Fitbit' : 'Change data source'}
           supporting={
             isFitbit
-              ? 'Disconnecting revokes Kilter’s access to Google Health right away. Your past daily numbers stay until you delete them.'
+              ? 'Stops Kilter reading your Fitbit data and removes its access. Your past daily numbers stay until you delete them or load new ones.'
               : 'Connect a Fitbit, enter sleep yourself, or load demo data.'
           }
-          onPress={onDisconnect}
+          onPress={isFitbit ? onDisconnect : () => router.push('/connect')}
           loading={busy === 'disconnect'}
           disabled={!!busy}
         />
       </List>
 
       <List>
-        <ListRow title="Signed in as" supporting={user?.email} />
+        <ListRow title="Signed in as" supporting={[profile?.displayName, user?.email].filter(Boolean).join(', ')} />
         <ListRow title="Sign out" icon="logout" onPress={onSignOut} loading={busy === 'signout'} disabled={!!busy} />
       </List>
 

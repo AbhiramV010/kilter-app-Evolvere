@@ -14,6 +14,10 @@ service cloud.firestore {
       return request.resource.data;
     }
 
+    function isDateKey(value) {
+      return value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
     function isSource(value) {
       return value in ['google-health', 'manual', 'demo'];
     }
@@ -25,22 +29,54 @@ service cloud.firestore {
 
     // Must match src/config/checkInOptions.ts.
     function areOptions(value) {
-      return value is list
+      return value is list && value.size() <= 7
         && value.hasOnly(['sleep', 'school', 'people', 'worry', 'low-energy', 'not-sure', 'unsafe']);
+    }
+
+    // Missing, null, or a number. The limits sit far above real readings: they only stop junk.
+    function isReading(fields, name, max) {
+      return fields.get(name, null) == null
+        || (fields[name] is number && fields[name] >= 0 && fields[name] <= max);
+    }
+
+    function areReadings(fields) {
+      return isReading(fields, 'sleepMin', 2880)
+        && isReading(fields, 'restingHr', 300)
+        && isReading(fields, 'hrv', 1000);
+    }
+
+    function isBaseline(value) {
+      return value == null
+        || (value is map && value.keys().hasOnly(['sleepMin', 'restingHr', 'hrv']) && areReadings(value));
+    }
+
+    // Must match Profile in src/lib/types.ts. Every field is optional.
+    function isProfile(p) {
+      return p.keys().hasOnly(['displayName', 'source', 'demoScenario', 'baseline', 'consentedAt', 'isAdult', 'consentScope', 'updatedAt'])
+        && (p.get('displayName', null) == null || (p.displayName is string && p.displayName.size() <= 100))
+        && (p.get('source', null) == null || isSource(p.source))
+        && (p.get('demoScenario', null) == null || p.demoScenario in ['steady', 'exams', 'recovery'])
+        && isBaseline(p.get('baseline', null))
+        && (p.get('consentedAt', null) == null || p.consentedAt is timestamp)
+        && p.get('isAdult', false) is bool
+        && p.get('consentScope', 'sample-data') in ['sample-data', 'real-data']
+        && p.get('updatedAt', request.time) is timestamp;
     }
 
     // A user can read, write and delete only their own document...
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid)
-        && (data().get('source', null) == null || isSource(data().source))
-        && data().get('isAdult', false) is bool
-        && data().get('consentScope', 'sample-data') in ['sample-data', 'real-data'];
+      allow create, update: if isOwner(uid) && isProfile(data());
 
       // ...their own daily numbers...
       match /days/{date} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && data().date == date && isSource(data().source);
+        allow create, update: if isOwner(uid)
+          && isDateKey(date)
+          && data().keys().hasOnly(['date', 'sleepMin', 'restingHr', 'hrv', 'source'])
+          && data().date == date
+          && isSource(data().source)
+          && areReadings(data());
       }
 
       // ...and their own check-ins, which can be added or deleted but not changed.
@@ -48,7 +84,7 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid)
           && data().keys().hasOnly(['date', 'mood', 'options', 'note', 'summary', 'primaryRouteId', 'backupRouteId', 'sample'])
-          && data().date is string
+          && isDateKey(data().date)
           && data().mood is int && data().mood >= 1 && data().mood <= 5
           && areOptions(data().options)
           && data().note is string && data().note.size() <= 500

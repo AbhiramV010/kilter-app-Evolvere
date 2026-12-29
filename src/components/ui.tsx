@@ -1,6 +1,6 @@
 // Material 3 building blocks shared by every screen.
 
-import { Children, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -217,11 +217,7 @@ export function Notice({ children, tone = 'error' }: { children: ReactNode; tone
 
 /** Segmented list: rows share one rounded outline, separated by thin gaps. */
 export function List({ children }: { children: ReactNode }) {
-  return (
-    <View style={styles.list}>
-      {Children.toArray(children)}
-    </View>
-  );
+  return <View style={styles.list}>{children}</View>;
 }
 
 export function ListRow({

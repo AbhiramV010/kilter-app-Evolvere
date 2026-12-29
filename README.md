@@ -30,8 +30,8 @@ It is a take-home project for the EVOLVERE Mental Health dev team.
 
 1. **Crisis check, in plain code on the phone.** Mood 1, "I don't feel safe", or certain phrases in the note open the crisis lines. Gemini is not called.
 2. **Is Gemini allowed?** Only if you said you are 18 or older, and you are using demo data (or the project is on a paid Gemini plan).
-3. **Ask Gemini** for `{ summary, primaryRouteId, backupRouteId, reason }`. The reply is used only if both ids are known and different, the text names no condition, and it passes the length checks.
-4. **Otherwise use a lookup table** from what you picked. This also covers errors, no connection and web.
+3. **Ask Gemini** for `{ summary, primaryRouteId, backupRouteId, reason }`. The reply is used only if both ids are known and different, the text names no condition or treatment, holds no phone number or link, and passes the length checks.
+4. **Otherwise use a lookup table** from what you picked. This also covers errors, no answer within 12 seconds, no connection and web.
 
 **Where it sends you:** Wind-down, Brain dump, Reach out, Reset or Resources. It shows one main button and a smaller backup link, and never opens anything by itself.
 
@@ -109,9 +109,11 @@ npm run android   # builds and installs the dev build (first run, and after nati
 npm start         # later runs
 ```
 
+After changing `app.config.ts`, run `npx expo prebuild --platform android --no-clean` before `npm run android`, which otherwise keeps the native folder it already has.
+
 Expo Go will not work, because the app uses native modules. For a quick look in a browser, run `npm start` and press `w`. The web version has no Gemini or Fitbit.
 
-If a spinner stays on screen after signing in, check that the Firestore database exists and the rules are deployed.
+If you see "Can't load your account" after signing in, check that the Firestore database exists and the rules are deployed.
 
 Checks: `npm test` and `npm run typecheck`.
 
@@ -133,7 +135,7 @@ Checks: `npm test` and `npm run typecheck`.
 
 Today, History, check-ins, the tools and Settings all work on demo data. To switch months, go to **Settings > Change data source**.
 
-- The Today screen offers one check-in per day. To try another path, use a second account.
+- To try another path, tap **Check in again** on Today.
 - To see the crisis screen, pick mood 1 or "I don't feel safe".
 - Gemini suggests the tool only if you answered 18 or older, on Android, with Firebase AI Logic set up. Otherwise the lookup table does. Use made-up answers.
 
@@ -158,17 +160,19 @@ firestore.rules   Each user can reach only their own data
 
 ## Privacy
 
-- **Stored in your Firebase account:** one summary per day (minutes asleep, resting heart rate, HRV), check-ins (mood, options, note, suggestion) and a small profile. No second-by-second heart rate data.
+- **Stored in Firebase:** one summary per day (minutes asleep, resting heart rate, HRV), check-ins (mood, options, note, suggestion), and your email, optional first name and age answer. No second-by-second heart rate data.
+- **Who can read it:** you, and whoever runs the Firebase project. Other users can't.
 - **Sent to Gemini:** only what is listed under the router above, only for adults, and on the free plan only for demo data.
 - **Never saved:** brain dump text.
-- **Deleting:** Settings > Delete my data asks for your password, then removes the data and the account.
+- **On the phone:** only your sign-in, which is left out of Android backups. Signing out also signs Google out of Kilter, so the next person can't load your Fitbit data.
+- **Deleting:** Delete my data asks for your password, then removes the data and the account. You can also sign out or delete the account before agreeing to anything.
 
 ## Known limits
 
 - Android is the target. iOS is not set up.
 - Thresholds are starting points for testing, not clinical cutoffs.
 - The crisis phrase list has not been reviewed by a clinician, and nobody is alerted.
-- Fitbit logins expire every 7 days while Google sign-in is in testing mode.
+- Fitbit has to be connected again after signing out, and every 7 days while Google sign-in is in testing mode.
 - Data syncs only while the app is open. There are no notifications.
 - Sleep can be typed in only for today.
 - Check-in notes are saved but not shown in the app.

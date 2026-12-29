@@ -5,7 +5,7 @@ import { BarChart } from '../../src/components/MetricChart';
 import { SleepEntry } from '../../src/components/SleepEntry';
 import { Body, Button, LoadingScreen, Notice, Screen } from '../../src/components/ui';
 import { THRESHOLDS } from '../../src/config/thresholds';
-import { compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/baseline';
+import { METRICS, compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/baseline';
 import { addDays, dateRange, shortLabel, todayKey } from '../../src/lib/dates';
 import { METRIC_TITLES, formatMetric, usualText } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
@@ -21,7 +21,10 @@ function headline({ latest, flagged, offStreak, learning, stale, baseline }: Eva
   if (flagged) return `${offStreak} days off your usual`;
   if (stale) return 'No recent numbers';
   if (learning) return 'Learning your usual';
-  return isDayOff(latest, baseline) ? 'A bit off your usual' : 'Close to your usual';
+  if (isDayOff(latest, baseline)) return 'A bit off your usual';
+  // Hours of extra sleep never count as "off", but they aren't close to usual either.
+  const isClose = METRICS.every((m) => !['lower', 'higher'].includes(compareToUsual(m, latest[m], baseline[m])));
+  return isClose ? 'Close to your usual' : 'Different from usual';
 }
 
 /** A big value with its units, and the spaces between, in the text font: "4 h 43 min". */
@@ -72,7 +75,7 @@ export default function Today() {
   const { user, profile } = useSession();
   const isManual = profile?.source === 'manual';
   const [editingSleep, setEditingSleep] = useState(false);
-  const { days, checkIns, loading, refreshing, error, reload } = useUserData({ syncGoogle: true });
+  const { days, checkIns, loaded, loading, refreshing, error, reload } = useUserData({ syncGoogle: true });
 
   if (loading) return <LoadingScreen label="Loading your numbers…" />;
 
@@ -84,6 +87,7 @@ export default function Today() {
   const checkedInToday = checkIns.some((c) => c.date === todayKey());
   const canCheckIn = !!latest && !checkedInToday;
   const todaysSleep = byDate.get(todayKey())?.sleepMin ?? null;
+  const nothingLoaded = !loaded; // the numbers may well exist, so don't say there are none
   const openCheckIn = () => router.push('/check-in');
 
   return (
@@ -93,11 +97,11 @@ export default function Today() {
         {profile?.source === 'demo' && <Text style={styles.metaText}>Demo data</Text>}
       </View>
       <Text style={styles.headline} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-        {headline(result)}
+        {nothingLoaded ? 'Numbers not loaded' : headline(result)}
       </Text>
       {error && <Notice>{error}</Notice>}
 
-      {learning && (
+      {learning && !nothingLoaded && (
         <View style={styles.learning}>
           <View style={styles.steps}>
             {Array.from({ length: THRESHOLDS.minDaysBeforeFlags }, (_, i) => (
@@ -110,7 +114,7 @@ export default function Today() {
           </Body>
         </View>
       )}
-      {isManual && user && (todaysSleep == null || editingSleep) && (
+      {isManual && user && !nothingLoaded && (todaysSleep == null || editingSleep) && (
         <SleepEntry
           uid={user.uid}
           saved={todaysSleep}
@@ -122,7 +126,7 @@ export default function Today() {
           onCancel={editingSleep ? () => setEditingSleep(false) : undefined}
         />
       )}
-      {!latest && !isManual && <Body muted>Once your Fitbit syncs, your numbers will appear here. Pull down to check again.</Body>}
+      {!latest && !isManual && !nothingLoaded && <Body muted>Once your Fitbit syncs, your numbers will appear here. Pull down to check again.</Body>}
 
       {canCheckIn && flagged && (
         <View style={styles.invite}>
@@ -131,7 +135,12 @@ export default function Today() {
           <Button title="Check in" compact onPress={openCheckIn} style={styles.inviteButton} />
         </View>
       )}
-      {checkedInToday && <Body muted>Thanks for checking in today. Your summary is in History.</Body>}
+      {checkedInToday && (
+        <>
+          <Body muted>Thanks for checking in today. Your summary is in History.</Body>
+          <Button title="Check in again" variant="secondary" compact onPress={openCheckIn} style={styles.checkInAgain} />
+        </>
+      )}
 
       {latest && (
         <>
@@ -214,6 +223,7 @@ const styles = StyleSheet.create({
   inviteText: { ...type.body, color: colors.onPrimaryContainer, marginBottom: spacing.md },
   inviteButton: { marginBottom: 0 },
   checkIn: { marginTop: spacing.lg, marginBottom: 0 },
+  checkInAgain: { marginBottom: spacing.lg },
   // Sleep sits straight on the paper: its size does the work of a card.
   sleep: { paddingVertical: spacing.sm, marginBottom: spacing.lg },
   sleepChart: { marginTop: spacing.lg },

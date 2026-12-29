@@ -18,7 +18,9 @@ export function Stepper({ label, value, step, onChange }: { label: string; value
     <View style={styles.stepper}>
       {button(-1)}
       <View style={styles.stepValue}>
-        <Text style={styles.number}>{value}</Text>
+        <Text style={styles.number} accessibilityLiveRegion="polite">
+          {value}
+        </Text>
         <Text style={styles.unit}>{label}</Text>
       </View>
       {button(1)}

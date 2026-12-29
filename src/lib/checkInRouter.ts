@@ -6,6 +6,9 @@ import type { RouteId } from '../config/routes';
 import { needsCrisisScreen } from './crisis';
 import { askGemini } from './gemini';
 import type { Baseline, DataSource, DayMetrics } from './types';
+import { withTimeout } from './withTimeout';
+
+const GEMINI_LIMIT_MS = 12_000; // after this the lookup table answers instead
 
 export interface Suggestion {
   summary: string;
@@ -17,7 +20,7 @@ export interface Suggestion {
 export type CheckInOutcome = { kind: 'crisis' } | ({ kind: 'suggestion' } & Suggestion);
 
 export interface CheckInAnswers {
-  mood: number; // 1-5
+  mood: number | null; // 1-5, or null if they skipped it, which is only enough for the crisis screen
   options: OptionId[];
   note: string;
 }
@@ -63,9 +66,10 @@ export async function routeCheckIn(
 ): Promise<CheckInOutcome> {
   if (needsCrisisScreen(answers)) return { kind: 'crisis' };
   const { mood, options } = answers; // the note goes no further than the crisis check
-  if (mayUseGemini(user, paid)) {
+  if (mood != null && mayUseGemini(user, paid)) {
     try {
-      const suggestion = await askGemini({ mood, options, ...(await loadNumbers()) });
+      const ask = async () => askGemini({ mood, options, ...(await loadNumbers()) });
+      const suggestion = await withTimeout(ask(), GEMINI_LIMIT_MS);
       if (suggestion) return { kind: 'suggestion', ...suggestion };
     } catch (e) {
       if (__DEV__) console.warn('Check-in routing failed, using the lookup table', e);
