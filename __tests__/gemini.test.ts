@@ -90,7 +90,7 @@ describe('buildPrompt', () => {
       { date: '2026-12-19', sleepMin: 300, restingHr: 70, hrv: 30 },
       { date: '2026-12-20', sleepMin: null, restingHr: 71, hrv: 31 },
     ],
-    baseline: { sleepMin: 440, restingHr: 62, hrv: 45 },
+    usual: { sleepMin: 440, restingHr: 62, hrv: 45 },
     mood: 2,
     options: ['sleep', 'low-energy'],
   });

@@ -1,5 +1,7 @@
 # Kilter
 
+<img src="assets/icon.png" alt="Kilter app icon" width="96">
+
 Kilter is an Android app for students. It learns what is usual for one person from their sleep, resting heart rate and heart rate variability (HRV), and offers a check-in when those numbers stay off their usual for 3 days. The check-in then points to one tool in the app that might help. Kilter never diagnoses: it only describes changes compared with the person's own usual.
 
 It is a take-home project for the EVOLVERE Mental Health dev team.
@@ -8,7 +10,7 @@ It is a take-home project for the EVOLVERE Mental Health dev team.
 
 - **Sign up and sign in** with email and password (Firebase Auth), password reset, and stay signed in.
 - **Consent screen** that says what is read and sent, and asks whether you are 18 or older.
-- **Three data sources:** Fitbit through the Google Health API, sleep you type in yourself, or demo data.
+- **Three data sources:** Fitbit through the Google Health API, sleep you type in yourself, or **Demo month** (made-up data, no Fitbit needed).
 - **Today and History:** each number compared with your usual, with 14-night and 30-day charts.
 - **Check-in** (mood, what's going on, optional note) with a **Gemini router** that suggests one tool.
 - **Tools:**
@@ -53,7 +55,7 @@ It is a take-home project for the EVOLVERE Mental Health dev team.
 
 ## Setup
 
-You need Node 22.18 or newer, Android Studio (SDK, JDK and an emulator with a Google Play image) or an Android phone, and your own Firebase project. The Firebase config is not in this repo.
+You need Node 22.18 or newer, Android Studio (SDK, JDK and an emulator with a Google Play image) or an Android phone, and your own Firebase project. The Firebase config is not in this repo. To look around in a browser without a Firebase project, see [For reviewers](#for-reviewers).
 
 ### 1. Clone and install
 
@@ -87,14 +89,14 @@ Optional: `npm run seed:resources` copies the resource list into Firestore (see 
 There is no Gemini API key to put in the app or in `.env`.
 
 1. In the Firebase console, open **AI Logic** and set it up with the Gemini Developer API. Firebase holds the key.
-2. Run the app and do a check-in with demo data. A dev build prints an App Check debug token in logcat.
+2. Run the app and do a check-in in a Demo month. A dev build prints an App Check debug token in logcat.
 3. Add that token under **App Check > Manage debug tokens**.
 
 Without this, check-ins still work and use the lookup table. Leave `EXPO_PUBLIC_GEMINI_PAID=0` unless the project is on a paid Gemini plan.
 
 ### 4. Fitbit, through Google Health (optional)
 
-Skip this to use demo data or typed-in sleep. In the [Google Cloud console](https://console.cloud.google.com), in the same project as Firebase:
+Skip this to use Demo month or typed-in sleep. In the [Google Cloud console](https://console.cloud.google.com), in the same project as Firebase:
 
 1. Turn on the **Google Health API**.
 2. Set up the **OAuth consent screen** in testing mode. Add your Google account as a test user, and add the scopes `googlehealth.sleep.readonly` and `googlehealth.health_metrics_and_measurements.readonly`.
@@ -121,11 +123,11 @@ Checks: `npm test` and `npm run typecheck`.
 
 **You can't connect a Fitbit with your own Google account.** Google sign-in for Fitbit data is in testing mode, so only listed test users can connect.
 
-**Use demo data instead.** It needs no Fitbit and no Google login:
+**Use Demo month instead.** It shows the full app with sample data, and needs no Fitbit and no Google login:
 
-1. Create an account with any email and a password of 6 or more characters.
-2. On the consent screen, answer the age question and continue.
-3. On **Connect your data**, under **Just looking?**, pick a demo month:
+1. Open the app and tap **New here? Create an account**. Use any email and a password of 6 or more characters.
+2. On the consent screen, answer the age question and tap **I understand, continue**.
+3. On **Connect your data**, scroll to **Demo month** and pick one:
 
 | Demo month | What you see |
 |---|---|
@@ -133,11 +135,33 @@ Checks: `npm test` and `npm run typecheck`.
 | **Steady month** | 30 usual days, no suggestion |
 | **Bouncing back** | A rough patch that has ended, no suggestion |
 
-Today, History, check-ins, the tools and Settings all work on demo data. To switch months, go to **Settings > Change data source**.
+The app opens on **Today**. History, check-ins, the tools and Settings all work in a Demo month. To switch months, go to **Settings > Change data source**.
 
 - To try another path, tap **Check in again** on Today.
 - To see the crisis screen, pick mood 1 or "I don't feel safe".
 - Gemini suggests the tool only if you answered 18 or older, on Android, with Firebase AI Logic set up. Otherwise the lookup table does. Use made-up answers.
+
+### Running it without a Firebase project
+
+This runs the app in a browser against a local copy of Firebase, so sign up, sign in and Demo month work with nothing to register for. You need Node 22.18 or newer and Java 21 or newer.
+
+1. Clone and install as in [Setup](#setup), then put this in `.env` instead of the placeholders:
+
+```bash
+EXPO_PUBLIC_FIREBASE_API_KEY=local
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=local
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-kilter
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=local
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=local
+EXPO_PUBLIC_FIREBASE_APP_ID=local
+EXPO_PUBLIC_USE_FIREBASE_EMULATORS=1
+EXPO_PUBLIC_GEMINI_PAID=0
+```
+
+2. Run `npm run emulators` and leave it open. The first run downloads the Firebase tools.
+3. In a second terminal, run `npm start` and press `w`.
+
+Accounts made this way are gone when the emulators stop. The browser version has no Gemini or Fitbit, so check-ins use the lookup table.
 
 ## Project structure
 

@@ -17,6 +17,8 @@ import {
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
+const BAD_EMAIL = "That email address doesn't look right.";
+
 export async function signUp(email: string, password: string, displayName: string): Promise<User> {
   const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
   const name = displayName.trim() || null;
@@ -65,6 +67,12 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
   return onAuthStateChanged(auth, callback);
 }
 
+/** What is wrong with an email, checked before calling Firebase, or null if it looks fine. */
+export function emailProblem(email: string): string | null {
+  if (!email.trim()) return 'Enter your email address.';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? null : BAD_EMAIL;
+}
+
 export const errorCode = (error: unknown): string =>
   typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
 
@@ -83,7 +91,7 @@ export function authErrorMessage(error: unknown): string {
     case 'auth/email-already-in-use':
       return 'That email is already in use. Try signing in instead.';
     case 'auth/invalid-email':
-      return "That email address doesn't look right.";
+      return BAD_EMAIL;
     case 'auth/missing-email':
       return 'Enter your email address.';
     case 'auth/missing-password':
@@ -96,6 +104,9 @@ export function authErrorMessage(error: unknown): string {
       return 'Too many attempts. Wait a few minutes and try again.';
     case 'auth/network-request-failed':
       return "Can't reach the server. Check your internet connection.";
+    case 'auth/operation-not-allowed':
+    case 'auth/configuration-not-found': // a new Firebase project where this setup step was missed
+      return 'Email sign-in is turned off for this app. Turn on Email/Password in the Firebase console.';
     case 'auth/user-disabled':
       return 'This account has been turned off.';
     default:

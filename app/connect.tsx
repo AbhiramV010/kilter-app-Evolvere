@@ -90,7 +90,10 @@ export default function Connect() {
   return (
     <Screen>
       <Title>Connect your data</Title>
-      <Body muted>Kilter needs a few weeks of daily numbers to learn what's usual for you.</Body>
+      <Body muted>
+        Kilter needs a few weeks of daily numbers to learn what's usual for you. No Fitbit? Demo month, further down, shows
+        the whole app with made-up numbers.
+      </Body>
       {reason === 'expired' && (
         <Notice tone="info">
           Connect your Fitbit again to get new numbers. Google asks for this every 7 days while Kilter is in testing, and
@@ -118,8 +121,8 @@ export default function Connect() {
           compact
         />
       </View>
-      <Text style={styles.optionTitle}>Just looking?</Text>
-      <Body muted>Explore with a made-up month. No Google login needed.</Body>
+      <Text style={styles.optionTitle}>Demo month</Text>
+      <Body muted>Just looking? Pick a made-up month. No Fitbit or Google login needed.</Body>
       <List>
         {(Object.keys(DEMO_SCENARIOS) as DemoScenario[]).map((scenario) => (
           <ListRow

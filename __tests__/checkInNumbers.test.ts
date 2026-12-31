@@ -1,6 +1,6 @@
 jest.mock('../src/lib/data', () => ({ loadDays: jest.fn() }));
 
-import { computeBaseline } from '../src/lib/baseline';
+import { computeUsual } from '../src/lib/usual';
 import { loadCheckInNumbers } from '../src/lib/checkInNumbers';
 import { loadDays } from '../src/lib/data';
 import { addDays, todayKey } from '../src/lib/dates';
@@ -12,11 +12,11 @@ describe('numbers for a check-in', () => {
   beforeEach(() => jest.resetAllMocks());
 
   it('uses generated numbers for demo data, never what is stored', async () => {
-    const { last7, baseline } = await loadCheckInNumbers('u1', { source: 'demo', demoScenario: 'recovery' });
+    const { last7, usual } = await loadCheckInNumbers('u1', { source: 'demo', demoScenario: 'recovery' });
     const demo = generateDemoDays('recovery', today);
     expect(loadDays).not.toHaveBeenCalled();
     expect(last7).toEqual(demo.slice(-7));
-    expect(baseline).toEqual(computeBaseline(demo));
+    expect(usual).toEqual(computeUsual(demo));
   });
 
   it('fills missing days so there are always 7, ending on the newest one', async () => {

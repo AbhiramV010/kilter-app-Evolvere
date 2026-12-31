@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Brand } from '../../src/components/Brand';
 import { Body, Button, Field, Notice, Screen, Title } from '../../src/components/ui';
-import { authErrorMessage, signUp } from '../../src/lib/auth';
+import { authErrorMessage, emailProblem, signUp } from '../../src/lib/auth';
 
 export default function SignUp() {
   const [name, setName] = useState('');
@@ -12,8 +12,10 @@ export default function SignUp() {
   const [busy, setBusy] = useState(false);
 
   async function onSignUp() {
+    if (busy) return; // the keyboard's Done key gets here even while the button is off
     setError(null);
-    if (!email.trim()) return setError('Enter your email address.');
+    const problem = emailProblem(email);
+    if (problem) return setError(problem);
     if (password.length < 6) return setError('Use a password with at least 6 characters.');
     setBusy(true);
     try {

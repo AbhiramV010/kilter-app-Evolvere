@@ -5,7 +5,7 @@ import { CHECK_IN_OPTIONS, ROUTE_FOR_OPTION, optionLabel, type OptionId } from '
 import type { RouteId } from '../config/routes';
 import { needsCrisisScreen } from './crisis';
 import { askGemini } from './gemini';
-import type { Baseline, DataSource, DayMetrics } from './types';
+import type { UsualValues, DataSource, DayMetrics } from './types';
 import { withTimeout } from './withTimeout';
 
 const GEMINI_LIMIT_MS = 12_000; // after this the lookup table answers instead
@@ -61,7 +61,7 @@ export function lookUpRoute(options: OptionId[]): Suggestion {
 export async function routeCheckIn(
   answers: CheckInAnswers,
   user: CheckInUser,
-  loadNumbers: () => Promise<{ last7: DayMetrics[]; baseline: Baseline }>,
+  loadNumbers: () => Promise<{ last7: DayMetrics[]; usual: UsualValues }>,
   paid: boolean = GEMINI_PAID,
 ): Promise<CheckInOutcome> {
   if (needsCrisisScreen(answers)) return { kind: 'crisis' };

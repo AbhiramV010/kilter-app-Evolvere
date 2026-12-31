@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BarChart, ChartDates, LINE_CHART_INSET, LineChart } from '../../src/components/MetricChart';
 import { Body, Button, LoadingScreen, Notice, Screen, Title } from '../../src/components/ui';
-import { METRICS, computeBaseline, isMetricOff, normalRange } from '../../src/lib/baseline';
+import { METRICS, computeUsual, isMetricOff, normalRange } from '../../src/lib/usual';
 import { addDays, dateRange, shortLabel, todayKey } from '../../src/lib/dates';
 import { formatMetric } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
@@ -15,7 +15,7 @@ const TABS: Record<MetricKey, string> = { sleepMin: 'Sleep', restingHr: 'Heart r
 
 export default function History() {
   const isManual = useSession().profile?.source === 'manual';
-  const { days, checkIns, loading, refreshing, error, reload } = useUserData();
+  const { days, checkIns, loaded, loading, refreshing, error, reload } = useUserData();
   // Kept in the link, because Today's cards open their own metric here.
   const params = useLocalSearchParams<{ metric?: MetricKey }>();
   const metric = params.metric && METRICS.includes(params.metric) ? params.metric : 'sleepMin';
@@ -24,7 +24,7 @@ export default function History() {
 
   const end = todayKey();
   const byDate = new Map(days.map((d) => [d.date, d]));
-  const usual = computeBaseline(days)[metric]; // the same "usual" the Today screen uses
+  const usual = computeUsual(days)[metric]; // the same "usual" the Today screen uses
   const checkInDates = new Set(checkIns.map((c) => c.date));
   const points = dateRange(addDays(end, -(CHART_DAYS - 1)), end).map((date) => {
     const value = byDate.get(date)?.[metric] ?? null;
@@ -96,6 +96,12 @@ export default function History() {
               </View>
             </View>
           ))}
+        </>
+      )}
+      {loaded && checkIns.length === 0 && (
+        <>
+          <Text style={styles.section}>Check-ins</Text>
+          <Body muted>None in the last 35 days. When you check in from Today, it shows up here.</Body>
         </>
       )}
     </Screen>

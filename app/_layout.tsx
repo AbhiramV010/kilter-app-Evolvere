@@ -3,9 +3,10 @@ import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Body, Button, LoadingScreen, Screen, Title } from '../src/components/ui';
+import { Body, Button, LoadingScreen, Notice, Screen, Title } from '../src/components/ui';
 import { signOut } from '../src/lib/auth';
 import { hasConsented } from '../src/lib/consent';
 import { SessionProvider, useSession } from '../src/lib/session';
@@ -14,6 +15,20 @@ import { colors } from '../src/theme';
 // The app is always dark; this makes system dialogs and the keyboard match.
 Appearance.setColorScheme?.('dark');
 
+/** Shown when someone is signed in but their profile can't be loaded. */
+function CantLoadAccount({ retry }: { retry: () => void }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <Screen>
+      <Title>Can't load your account</Title>
+      <Body muted>Check your internet connection. Kilter opens by itself once it gets through.</Body>
+      {failed && <Notice>Couldn't sign out. Try again.</Notice>}
+      <Button title="Try again" onPress={retry} />
+      <Button title="Sign out" variant="link" onPress={() => signOut().catch(() => setFailed(true))} />
+    </Screen>
+  );
+}
+
 function RootStack() {
   const { user, profile, unreachable, retry, leaving } = useSession();
 
@@ -21,15 +36,7 @@ function RootStack() {
   if (leaving) return <LoadingScreen label="Deleting your data…" />;
   if (user === undefined) return <LoadingScreen />;
   if (user && profile === undefined) {
-    if (!unreachable) return <LoadingScreen />;
-    return (
-      <Screen>
-        <Title>Can't load your account</Title>
-        <Body muted>Check your internet connection. Kilter opens by itself once it gets through.</Body>
-        <Button title="Try again" onPress={retry} />
-        <Button title="Sign out" variant="link" onPress={signOut} />
-      </Screen>
-    );
+    return unreachable ? <CantLoadAccount retry={retry} /> : <LoadingScreen />;
   }
 
   const signedIn = !!user;

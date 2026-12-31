@@ -6,7 +6,7 @@ import { lookUpRoute, routeCheckIn, type CheckInAnswers, type CheckInUser } from
 import { hasConsented } from '../src/lib/consent';
 import { askGemini } from '../src/lib/gemini';
 
-const numbers = { last7: [], baseline: { sleepMin: 440, restingHr: 62, hrv: 45 } };
+const numbers = { last7: [], usual: { sleepMin: 440, restingHr: 62, hrv: 45 } };
 const loadNumbers = jest.fn(async () => numbers);
 const answers: CheckInAnswers = { mood: 3, options: ['sleep'], note: 'Private words' };
 const adultSample: CheckInUser = { isAdult: true, source: 'demo' };

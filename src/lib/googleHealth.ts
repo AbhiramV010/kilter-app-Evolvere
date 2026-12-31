@@ -68,7 +68,12 @@ export async function connectGoogleHealth(): Promise<void> {
   // Start clean so a previous (possibly expired) grant doesn't get in the way.
   await forgetGoogleAccount();
   const response = await GoogleSignin.signIn();
-  if (isCancelledResponse(response)) throw new GoogleHealthError('Connection cancelled. You can try again any time.');
+  if (isCancelledResponse(response)) {
+    // Google also ends here after refusing an account that isn't a listed test user.
+    throw new GoogleHealthError(
+      'Fitbit not connected. While Kilter is in testing, Google only lets approved accounts in. You can try again, or use a demo month.',
+    );
+  }
   // The user can untick scopes on the consent screen; ask again for any that are missing.
   const granted = response.data.scopes ?? [];
   if (!HEALTH_SCOPES.every((s) => granted.includes(s))) {

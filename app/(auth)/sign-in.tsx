@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Brand } from '../../src/components/Brand';
 import { Body, Button, Field, Notice, Screen, Title } from '../../src/components/ui';
-import { authErrorMessage, sendPasswordReset, signIn } from '../../src/lib/auth';
+import { authErrorMessage, emailProblem, sendPasswordReset, signIn } from '../../src/lib/auth';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -12,12 +12,15 @@ export default function SignIn() {
   const [busy, setBusy] = useState<'signin' | 'reset' | null>(null);
 
   async function onSignIn() {
+    if (busy) return; // the keyboard's Done key gets here even while the button is off
     setError(null);
     setInfo(null);
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
       return;
     }
+    const problem = emailProblem(email);
+    if (problem) return setError(problem);
     setBusy('signin');
     try {
       await signIn(email, password);
@@ -36,6 +39,8 @@ export default function SignIn() {
       setError('Type your email above, then tap "Forgot password?" again.');
       return;
     }
+    const problem = emailProblem(email);
+    if (problem) return setError(problem);
     setBusy('reset');
     try {
       await sendPasswordReset(email);

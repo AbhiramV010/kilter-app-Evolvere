@@ -5,7 +5,7 @@ import { BarChart } from '../../src/components/MetricChart';
 import { SleepEntry } from '../../src/components/SleepEntry';
 import { Body, Button, LoadingScreen, Notice, Screen } from '../../src/components/ui';
 import { THRESHOLDS } from '../../src/config/thresholds';
-import { METRICS, compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/baseline';
+import { METRICS, compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/usual';
 import { addDays, dateRange, shortLabel, todayKey } from '../../src/lib/dates';
 import { METRIC_TITLES, formatMetric, usualText } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
@@ -16,14 +16,14 @@ import { card, colors, dataColors, fonts, shape, ripple, spacing, type } from '.
 const CHART_DAYS = 14;
 
 /** Says how things are going, so the numbers below are the detail. Keep these short: they must fit on one line. */
-function headline({ latest, flagged, offStreak, learning, stale, baseline }: Evaluation): string {
+function headline({ latest, flagged, offStreak, learning, stale, usual }: Evaluation): string {
   if (!latest) return 'No numbers yet';
   if (flagged) return `${offStreak} days off your usual`;
   if (stale) return 'No recent numbers';
   if (learning) return 'Learning your usual';
-  if (isDayOff(latest, baseline)) return 'A bit off your usual';
+  if (isDayOff(latest, usual)) return 'A bit off your usual';
   // Hours of extra sleep never count as "off", but they aren't close to usual either.
-  const isClose = METRICS.every((m) => !['lower', 'higher'].includes(compareToUsual(m, latest[m], baseline[m])));
+  const isClose = METRICS.every((m) => !['lower', 'higher'].includes(compareToUsual(m, latest[m], usual[m])));
   return isClose ? 'Close to your usual' : 'Different from usual';
 }
 
@@ -80,7 +80,7 @@ export default function Today() {
   if (loading) return <LoadingScreen label="Loading your numbers…" />;
 
   const result = evaluate(days, todayKey());
-  const { latest, baseline, flagged, learning, daysWithData } = result;
+  const { latest, usual, flagged, learning, daysWithData } = result;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const today = new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
   // Once they've checked in today, swap the invitation for a quiet thank-you.
@@ -118,7 +118,7 @@ export default function Today() {
         <SleepEntry
           uid={user.uid}
           saved={todaysSleep}
-          usual={baseline.sleepMin}
+          usual={usual.sleepMin}
           onSaved={() => {
             setEditingSleep(false);
             reload();
@@ -159,23 +159,23 @@ export default function Today() {
               metric="sleepMin"
               value={latest.sleepMin}
               big
-              off={isMetricOff('sleepMin', latest.sleepMin, baseline.sleepMin)}
+              off={isMetricOff('sleepMin', latest.sleepMin, usual.sleepMin)}
             />
             <Text style={styles.compare}>
               {usualText(
                 'sleepMin',
                 latest.sleepMin,
-                baseline.sleepMin,
-                compareToUsual('sleepMin', latest.sleepMin, baseline.sleepMin),
+                usual.sleepMin,
+                compareToUsual('sleepMin', latest.sleepMin, usual.sleepMin),
               )}
             </Text>
             <View style={styles.sleepChart}>
               <BarChart
                 height={112}
-                usual={baseline.sleepMin}
+                usual={usual.sleepMin}
                 points={dateRange(addDays(latest.date, -(CHART_DAYS - 1)), latest.date).map((date) => {
                   const value = byDate.get(date)?.sleepMin ?? null;
-                  return { date, value, off: isMetricOff('sleepMin', value, baseline.sleepMin) };
+                  return { date, value, off: isMetricOff('sleepMin', value, usual.sleepMin) };
                 })}
               />
             </View>
@@ -194,9 +194,9 @@ export default function Today() {
       ) : (
         latest && (
           <View style={styles.tiles}>
-            <Tile metric="restingHr" latest={latest} usual={baseline.restingHr} />
+            <Tile metric="restingHr" latest={latest} usual={usual.restingHr} />
             <View style={styles.tileDivider} />
-            <Tile metric="hrv" latest={latest} usual={baseline.hrv} />
+            <Tile metric="hrv" latest={latest} usual={usual.hrv} />
           </View>
         )
       )}

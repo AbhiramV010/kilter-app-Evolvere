@@ -45,7 +45,7 @@ service cloud.firestore {
         && isReading(fields, 'hrv', 1000);
     }
 
-    function isBaseline(value) {
+    function isUsualValues(value) {
       return value == null
         || (value is map && value.keys().hasOnly(['sleepMin', 'restingHr', 'hrv']) && areReadings(value));
     }
@@ -56,7 +56,7 @@ service cloud.firestore {
         && (p.get('displayName', null) == null || (p.displayName is string && p.displayName.size() <= 100))
         && (p.get('source', null) == null || isSource(p.source))
         && (p.get('demoScenario', null) == null || p.demoScenario in ['steady', 'exams', 'recovery'])
-        && isBaseline(p.get('baseline', null))
+        && isUsualValues(p.get('baseline', null))
         && (p.get('consentedAt', null) == null || p.consentedAt is timestamp)
         && p.get('isAdult', false) is bool
         && p.get('consentScope', 'sample-data') in ['sample-data', 'real-data']

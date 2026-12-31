@@ -61,7 +61,7 @@ export default function Settings() {
           supporting={
             isFitbit
               ? 'Stops Kilter reading your Fitbit data and removes its access. Your past daily numbers stay until you delete them or load new ones.'
-              : 'Connect a Fitbit, enter sleep yourself, or load demo data.'
+              : 'Connect a Fitbit, enter sleep yourself, or load a demo month.'
           }
           onPress={isFitbit ? onDisconnect : () => router.push('/connect')}
           loading={busy === 'disconnect'}

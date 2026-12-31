@@ -21,7 +21,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { SEED_RESOURCES } from '../config/resources';
-import { computeBaseline } from './baseline';
+import { computeUsual } from './usual';
 import { consentScope } from './consent';
 import { addDays, todayKey } from './dates';
 import { db, reconnect } from './firebase';
@@ -32,7 +32,7 @@ import { withTimeout } from './withTimeout';
 const BATCH_LIMIT = 450; // Firestore allows 500 writes per batch; stay under it.
 const WRITE_LIMIT_MS = 10_000;
 const RESOURCES_LIMIT_MS = 4_000;
-const BASELINE_DAYS = 35; // covers the 28-day window, even if the newest day is a week old
+const USUAL_DAYS = 35; // covers the 28-day window, even if the newest day is a week old
 
 const userDoc = (uid: string) => doc(db, 'users', uid);
 const daysCol = (uid: string) => collection(db, 'users', uid, 'days');
@@ -105,7 +105,7 @@ export async function loadDays(uid: string, sinceDate: string): Promise<StoredDa
 
 const loadAllDays = async (uid: string) => (await fromServer(() => getDocsFromServer(daysCol(uid)))).docs.map(toDay);
 
-const loadBaselineDays = (uid: string) => fromServer(() => loadDays(uid, addDays(todayKey(), -BASELINE_DAYS)));
+const loadDaysForUsual = (uid: string) => fromServer(() => loadDays(uid, addDays(todayKey(), -USUAL_DAYS)));
 
 const isManual = (day: StoredDay) => day.source === 'manual';
 
@@ -114,11 +114,11 @@ export async function saveFitbitDays(uid: string, imported: DayMetrics[]): Promi
   // Google can take a while to answer. Meanwhile the user may have disconnected, switched or deleted their data.
   const profile = (await getDocFromServer(userDoc(uid))).data() as Profile | undefined;
   if (profile?.source !== 'google-health') return;
-  const stored = await loadBaselineDays(uid);
+  const stored = await loadDaysForUsual(uid);
   const days = keepManualSleep(imported, stored.filter(isManual));
   await commit([
     ...days.map((day) => dayChange(uid, day)),
-    profileChange(uid, { baseline: computeBaseline([...stored, ...days]) }),
+    profileChange(uid, { baseline: computeUsual([...stored, ...days]) }),
   ]);
 }
 
@@ -147,7 +147,7 @@ export async function replaceDays(
   await commit([
     ...added.map((day) => dayChange(uid, day)),
     ...removed.map((day) => ({ ref: doc(daysCol(uid), day.date) })),
-    profileChange(uid, { ...otherFields, source, baseline: computeBaseline([...kept, ...added]) }),
+    profileChange(uid, { ...otherFields, source, baseline: computeUsual([...kept, ...added]) }),
   ]);
 }
 
@@ -157,16 +157,16 @@ export async function startManualEntry(uid: string): Promise<void> {
   const isDemo = (day: StoredDay) => day.source === 'demo';
   await commit([
     ...stored.filter(isDemo).map((day) => ({ ref: doc(daysCol(uid), day.date) })),
-    profileChange(uid, { source: 'manual', baseline: computeBaseline(stored.filter((day) => !isDemo(day))) }),
+    profileChange(uid, { source: 'manual', baseline: computeUsual(stored.filter((day) => !isDemo(day))) }),
   ]);
 }
 
 /** Saves one night's typed-in sleep, leaving any heart data already stored for that day. */
 export async function saveManualSleep(uid: string, date: string, sleepMin: number): Promise<void> {
-  const stored = await loadBaselineDays(uid);
+  const stored = await loadDaysForUsual(uid);
   const existing = stored.find((d) => d.date === date) ?? { date, restingHr: null, hrv: null };
   const day: StoredDay = { ...existing, sleepMin, source: 'manual' };
-  await commit([dayChange(uid, day), profileChange(uid, { baseline: computeBaseline([...stored, day]) })]);
+  await commit([dayChange(uid, day), profileChange(uid, { baseline: computeUsual([...stored, day]) })]);
 }
 
 const hasDaysFrom = async (uid: string, source: DataSource) =>

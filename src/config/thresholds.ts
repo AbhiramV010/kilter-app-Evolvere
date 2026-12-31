@@ -1,4 +1,4 @@
-// Every tunable number for the baseline logic lives here.
+// Every tunable number for working out what is usual lives here.
 // These are starting points for testing the app, NOT clinical cutoffs.
 // They have not been validated and must never be used to diagnose anything.
 export const THRESHOLDS = {

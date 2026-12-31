@@ -31,6 +31,7 @@ Files: `src/lib/auth.ts`, `app/(auth)/`
 - **Stay signed in:** the session is kept in AsyncStorage after the app closes.
 - **Sign out:** from Settings, Consent or Connect. It also signs Google out of Kilter on this phone, so the next person can't import the last person's Fitbit data.
 - **Delete account:** from the same places, after entering the password again (see section 11).
+- **Checks before sending:** empty fields, the shape of the email, and password length on sign up. The form can't be sent twice while it is working.
 - **Error messages:** Firebase error codes are turned into plain English, including wrong password, email in use, too many attempts and no connection.
 
 There is no Google sign-in for accounts. Google is only used to connect Fitbit data.
@@ -54,7 +55,7 @@ There are three sources. Check-ins are kept when the source changes.
 |---|---|---|
 | Connect Fitbit | `google-health` | Replaced by the import, but only once it has returned data. Sleep the user typed in is kept |
 | I don't have a wearable | `manual` | Real days are kept, demo days are removed |
-| Just looking? (a demo month) | `demo` | Replaced. The app asks first if there is typed-in sleep |
+| Demo month | `demo` | Replaced. The app asks first if there is typed-in sleep |
 
 A switch is written in one step that either happens completely or not at all, so a lost connection can't leave made-up and real days mixed. Choosing manual entry or demo data also gives up any Google Health access.
 
@@ -70,7 +71,7 @@ File: `src/lib/googleHealth.ts`
 - **No data returned:** Connect explains that the Fitbit may not have synced. Stored days are not touched. The source is set to Fitbit unless demo days are stored, which would then be mislabelled.
 - **Expired or revoked login:** the user goes back to Connect. The message explains that Google requires a new sign-in every 7 days while the app is in testing mode, and after signing out. "Go to Today" still shows the stored numbers.
 - **No connection, or a problem at Google:** the stored numbers stay on screen with a notice.
-- **Cancelled login:** a short message, and the user can try again.
+- **Cancelled or refused login:** a message says that only approved accounts can connect for now, and suggests a demo month.
 - While Google sign-in is in testing mode, only listed test users can connect.
 - There is no client secret in the app.
 
@@ -84,11 +85,11 @@ Files: `src/components/SleepEntry.tsx`, `src/lib/manualSleep.ts`
 - The usual values and flags work from sleep alone.
 - If a Fitbit is connected later, its sleep wins where it has some. Otherwise the typed-in sleep stays.
 
-### Demo data
+### Demo month
 
 File: `src/lib/demoData.ts`
 
-Three made-up months of 30 days. No Fitbit or Google login needed.
+Three made-up months of 30 days, under **Demo month** on Connect. No Fitbit or Google login needed.
 
 | Demo month | Days | Flag |
 |---|---|---|
@@ -102,7 +103,7 @@ Three made-up months of 30 days. No Fitbit or Google login needed.
 
 ## 5. Rules for "usual"
 
-Files: `src/lib/baseline.ts` (pure functions), `src/config/thresholds.ts` (every number)
+Files: `src/lib/usual.ts` (pure functions), `src/config/thresholds.ts` (every number)
 
 | Setting | Value | Meaning |
 |---|---|---|
@@ -214,7 +215,7 @@ File: `app/(tabs)/history.tsx`
 - The usual value and the number of days off it.
 - Sleep is a bar chart with a dashed line at the usual value. The others are line charts over the shaded usual range.
 - Days off the usual are bright, missing days are gaps, and dots under the chart mark check-in days.
-- The 10 most recent check-ins from the last 35 days, with date, mood and summary.
+- The 10 most recent check-ins from the last 35 days, with date, mood and summary, or a line saying there are none yet.
 - Pull down to reload.
 
 ## 11. Settings
@@ -253,7 +254,7 @@ Files: `src/theme.ts`, `src/components/`
 
 | Path | Fields |
 |---|---|
-| `users/{uid}` | `displayName`, `source`, `demoScenario`, `baseline` (the usual values), `consentedAt`, `isAdult`, `consentScope`, `updatedAt` |
+| `users/{uid}` | `displayName`, `source`, `demoScenario`, `baseline` (the usual values, under the field's first name), `consentedAt`, `isAdult`, `consentScope`, `updatedAt` |
 | `users/{uid}/days/{YYYY-MM-DD}` | `date`, `sleepMin`, `restingHr`, `hrv`, `source` (`google-health`, `manual` or `demo`) |
 | `users/{uid}/checkins/{id}` | `date`, `mood`, `options`, `note`, `summary`, `primaryRouteId`, `backupRouteId`, `sample` |
 | `resources/{id}` | `title`, `url`, `category` |
@@ -267,7 +268,7 @@ Nothing but the sign-in is kept on the phone. Android backups are off, so it isn
 - **Local emulators:** `npm run emulators` with `EXPO_PUBLIC_USE_FIREBASE_EMULATORS=1` runs Auth and Firestore locally, in dev builds only.
 - **Config check:** the app stops with a clear error if a Firebase value in `.env` is missing or still a placeholder.
 - **Windows build fix:** `plugins/withWindowsLongPathCMake.js` uses CMake 3.31.6 when it is installed, to avoid long-path errors.
-- **Tests:** `npm test` covers the usual-value rules, demo months, manual sleep, Fitbit import, what gets stored and deleted, crisis checks, check-in routing, the tools, password reset, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
+- **Tests:** `npm test` covers the usual-value rules, demo months, manual sleep, Fitbit import, what gets stored and deleted, crisis checks, check-in routing, the tools, email checks, sign-in error messages, password reset, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
 
 ## 16. Current limits
 

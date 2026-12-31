@@ -1,4 +1,4 @@
-import type { Comparison } from './baseline';
+import type { Comparison } from './usual';
 import type { MetricKey } from './types';
 
 export const METRIC_TITLES: Record<MetricKey, string> = {

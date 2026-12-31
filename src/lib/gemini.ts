@@ -18,9 +18,9 @@ import type { AI } from '@react-native-firebase/ai';
 import { Platform } from 'react-native';
 import { optionLabel, type OptionId } from '../config/checkInOptions';
 import { ROUTES, isRouteId } from '../config/routes';
-import { METRICS } from './baseline';
+import { METRICS } from './usual';
 import type { Suggestion } from './checkInRouter';
-import type { Baseline, DayMetrics, MetricKey } from './types';
+import type { UsualValues, DayMetrics, MetricKey } from './types';
 
 // Model ids change often; check the Firebase AI Logic "models" page if this one is retired.
 export const GEMINI_MODEL = 'gemini-3.1-flash-lite';
@@ -32,7 +32,7 @@ export interface GeminiInput {
   mood: number; // 1-5
   options: OptionId[];
   last7: DayMetrics[]; // oldest first
-  baseline: Baseline;
+  usual: UsualValues;
 }
 
 const LABELS: Record<MetricKey, string> = {
@@ -44,7 +44,7 @@ const LABELS: Record<MetricKey, string> = {
 const fmt = (v: number | null) => (v == null ? 'no data' : String(Math.round(v * 10) / 10));
 
 /** Builds the exact text sent to Gemini. Pure, so tests can check what is (and isn't) sent. */
-export function buildPrompt({ mood, options, last7, baseline }: GeminiInput): string {
+export function buildPrompt({ mood, options, last7, usual }: GeminiInput): string {
   const days = last7.map((day, i) => {
     const ago = last7.length - 1 - i;
     const label = ago === 0 ? 'Most recent day' : `${ago} day${ago === 1 ? '' : 's'} before`;
@@ -64,7 +64,7 @@ export function buildPrompt({ mood, options, last7, baseline }: GeminiInput): st
     `- In reason, say why the first one could help, in under ${REASON_WORD_LIMIT} words.`,
     '- Reply with JSON only, in this shape: {"summary": string, "primaryRouteId": string, "backupRouteId": string, "reason": string}',
     '',
-    `Usual values (median of recent weeks): ${METRICS.map((k) => `${LABELS[k]} ${fmt(baseline[k])}`).join(', ')}.`,
+    `Usual values (median of recent weeks): ${METRICS.map((k) => `${LABELS[k]} ${fmt(usual[k])}`).join(', ')}.`,
     '',
     'Last 7 days, oldest first:',
     ...days,
