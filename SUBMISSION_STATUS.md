@@ -49,6 +49,17 @@ Passes run: 2. The last pass had 0 FAILs.
 | G3 | PASS | Consent, then Connect, then Today |
 | G4 | PASS | An empty account opens on Consent. No crash path found in the code |
 
+## Web test on local emulators (December 31, 2026)
+
+The type check is clean and all 273 tests pass after the fixes below.
+
+Run in a browser with Firebase's Auth and Firestore emulators, with the README's settings passed as environment variables instead of written to `.env`.
+
+- **Worked:** sign up, consent, the Exam crunch and Steady month demos, a check-in, all three crisis triggers on a check-in and one in Brain dump, the five tools opening, History, sign out, sign in, a wrong password, and account deletion (the database was empty afterwards).
+- **Fixed:** the emulators need Java 25, not 21. The README now says so.
+- **Fixed:** check-ins made on the same day were listed in random order in History. New ones are named by the time they're saved, and were listed newest first on the emulators. Ones saved before this keep their old random IDs.
+- **Not covered:** Android, Gemini, Fitbit, typed-in sleep, and the Bouncing back demo.
+
 ## Assumptions
 
 - The work sits on top of the open pull request's branch, because it already held most of the submission fixes.
@@ -67,7 +78,6 @@ Passes run: 2. The last pass had 0 FAILs.
 
 - Give reviewers a way to run the Android app: an APK, or `.env` and `google-services.json` sent privately. The repo has no Firebase config, so sign up can't work from the repo alone without their own Firebase project or the local emulators.
 - Test sign up, sign in and Demo month on the phone. The app is installed.
-- Try the README's "Running it without a Firebase project" steps once. They were checked against the code but not run.
 - Deploy the current `firestore.rules` if that hasn't been done since they last changed.
 - Rename the app on the Google OAuth consent screen to Kilter.
 - Add new screenshots, if wanted.

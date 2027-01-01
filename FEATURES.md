@@ -256,7 +256,7 @@ Files: `src/theme.ts`, `src/components/`
 |---|---|
 | `users/{uid}` | `displayName`, `source`, `demoScenario`, `baseline` (the usual values, under the field's first name), `consentedAt`, `isAdult`, `consentScope`, `updatedAt` |
 | `users/{uid}/days/{YYYY-MM-DD}` | `date`, `sleepMin`, `restingHr`, `hrv`, `source` (`google-health`, `manual` or `demo`) |
-| `users/{uid}/checkins/{id}` | `date`, `mood`, `options`, `note`, `summary`, `primaryRouteId`, `backupRouteId`, `sample` |
+| `users/{uid}/checkins/{id}` | `date`, `mood`, `options`, `note`, `summary`, `primaryRouteId`, `backupRouteId`, `sample`. The `id` is the time it was saved, in milliseconds |
 | `resources/{id}` | `title`, `url`, `category` |
 
 `firestore.rules` lets users read and write only their own `users/{uid}` data, and checks the name, type and size of every field. Check-ins can be added or deleted but not changed. Signed-in users can read resources, and nobody can write them from the app. Everything else is denied. The rules limit app users: whoever runs the Firebase project can read everything in it.

@@ -185,8 +185,12 @@ export async function loadCheckIns(uid: string, sinceDate: string): Promise<Chec
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CheckIn, 'id'>) }));
 }
 
+/**
+ * The document ID is the time of saving. loadCheckIns sorts by date, and Firestore puts check-ins
+ * from the same date in ID order, so they come out newest first without another field.
+ */
 export function saveCheckIn(uid: string, checkIn: Omit<CheckIn, 'id'>): Promise<void> {
-  return commit([{ ref: doc(checkinsCol(uid)), data: checkIn }]);
+  return commit([{ ref: doc(checkinsCol(uid), String(Date.now())), data: checkIn }]);
 }
 
 const isUsable = ({ title, url }: Resource) =>

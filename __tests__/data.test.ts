@@ -50,9 +50,17 @@ jest.mock('firebase/firestore', () => {
   };
 });
 
-import { deleteAllUserData, hasManualDays, replaceDays, saveFitbitDays, saveManualSleep, startManualEntry } from '../src/lib/data';
+import {
+  deleteAllUserData,
+  hasManualDays,
+  replaceDays,
+  saveCheckIn,
+  saveFitbitDays,
+  saveManualSleep,
+  startManualEntry,
+} from '../src/lib/data';
 import { addDays, todayKey } from '../src/lib/dates';
-import type { DataSource } from '../src/lib/types';
+import type { CheckIn, DataSource } from '../src/lib/types';
 
 const today = todayKey();
 const daysAgo = (n: number) => addDays(today, -n);
@@ -119,6 +127,19 @@ describe('saving a Fitbit refresh', () => {
     await saveFitbitDays('u1', [day(today)]);
     expect(mockBatches).toHaveLength(0);
   });
+});
+
+it('names each check-in by the time, so those from one day stay in order', async () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValueOnce(1_800_000_000_000).mockReturnValueOnce(1_800_000_060_000);
+  const checkIn = { date: today, mood: 3 } as Omit<CheckIn, 'id'>;
+  await saveCheckIn('u1', checkIn);
+  await saveCheckIn('u1', checkIn);
+  now.mockRestore();
+
+  expect(mockBatches.flat().map((c) => c.path)).toEqual([
+    'users/u1/checkins/1800000000000',
+    'users/u1/checkins/1800000060000',
+  ]);
 });
 
 it("saving typed-in sleep keeps that day's heart data", async () => {

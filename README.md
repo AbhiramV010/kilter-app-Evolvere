@@ -143,7 +143,7 @@ The app opens on **Today**. History, check-ins, the tools and Settings all work 
 
 ### Running it without a Firebase project
 
-This runs the app in a browser against a local copy of Firebase, so sign up, sign in and Demo month work with nothing to register for. You need Node 22.18 or newer and Java 21 or newer.
+This runs the app in a browser against a local copy of Firebase, so sign up, sign in and Demo month work with nothing to register for. You need Node 22.18 or newer and Java 25 or newer (the one bundled with current Android Studio works).
 
 1. Clone and install as in [Setup](#setup), then put this in `.env` instead of the placeholders:
 
