@@ -2,7 +2,7 @@
 
 <img src="assets/icon.png" alt="Kilter app icon" width="96">
 
-Kilter is an Android app for students. It learns what is usual for one person from their sleep, resting heart rate and heart rate variability (HRV), and offers a check-in when those numbers stay off their usual for 3 days. The check-in then points to one tool in the app that might help. Kilter never diagnoses: it only describes changes compared with the person's own usual.
+Kilter is an Android app for students. It learns what is usual for you from your sleep, resting heart rate and heart rate variability (HRV), and offers a check-in when those numbers stay off your usual for 3 days. The check-in then points to one tool in the app that might help. It never diagnoses.
 
 It is a take-home project for the EVOLVERE Mental Health dev team.
 
@@ -12,175 +12,79 @@ Most check-in apps wait for you to open them. Kilter uses wearable data as an ea
 
 ## For reviewers
 
-**You can't connect a Fitbit with your own Google account.** Google sign-in for Fitbit data is in testing mode, so only listed test users can connect. Use Demo month instead. To run the app from this repo alone, start with [Running it without Firebase](#running-it-without-firebase).
+Use **Demo month**. It shows the full app with sample data. Connecting a real Fitbit only works for listed test users.
 
-### Demo month
+1. Create an account with any email and a password of 6 or more characters.
+2. Answer the age question and tap **I understand, continue**.
+3. Scroll to **Demo month** and pick **Exam crunch**. Its last 4 days are off, so Today suggests a check-in.
 
-It shows the full app with sample data, and needs no Fitbit and no Google login:
+To see the crisis screen, pick mood 1 or "I don't feel safe" in a check-in. If Gemini is unavailable, suggestions come from a lookup table instead.
 
-1. Open the app and tap **New here? Create an account**. Use any email and a password of 6 or more characters.
-2. On the consent screen, answer the age question and tap **I understand, continue**.
-3. On **Connect your data**, scroll to **Demo month** and pick one:
-
-| Demo month | What you see |
-|---|---|
-| **Exam crunch** (start here) | The last 4 days are off, so a check-in is suggested |
-| **Steady month** | 30 usual days, no suggestion |
-| **Bouncing back** | A rough patch that has ended, no suggestion |
-
-The app opens on **Today**. History, check-ins, the tools and Settings all work in a Demo month. To switch months, go to **Settings > Change data source**.
-
-- To try another path, tap **Check in again** on Today.
-- To see the crisis screen, pick mood 1 or "I don't feel safe".
-- Suggestions come from Gemini if you answered 18 or older, in the installed Android app, with Firebase AI Logic set up. If Gemini is unavailable, which is always the case in a browser or Expo Go, they come from the lookup table instead. Either way, use made-up answers.
-
-### Running it without Firebase
-
-This runs the app in a browser against a local copy of Firebase, so sign up, sign in and Demo month work with nothing to register for. You need Node 22.18 or newer and Java 25 or newer (the one bundled with current Android Studio works).
-
-1. Clone and install as in [Setup](#setup), then put this in `.env` instead of the placeholders:
-
-```bash
-EXPO_PUBLIC_FIREBASE_API_KEY=local
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=local
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-kilter
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=local
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=local
-EXPO_PUBLIC_FIREBASE_APP_ID=local
-EXPO_PUBLIC_USE_FIREBASE_EMULATORS=1
-EXPO_PUBLIC_GEMINI_PAID=0
-```
-
-2. Run `npm run emulators` and leave it open. The first run downloads the Firebase tools.
-3. In a second terminal, run `npm start` and press `w`.
-
-Accounts made this way are gone when the emulators stop. The browser version has no Gemini or Fitbit, so check-ins use the lookup table.
+No Firebase project? [Run it in a browser with local emulators](docs/SETUP.md#run-it-without-firebase).
 
 ## How the router works
 
-**What it takes in:** your mood (1 to 5), the options you picked, the last 7 days of numbers, your usual values, and the fixed list of five destinations. It never gets your note, name or email.
+1. **Crisis check first, in plain code on the phone.** Mood 1, "I don't feel safe" or certain phrases in the note open the crisis lines. Gemini is not called.
+2. **Gemini picks one of five tools** from your mood, what you picked and your last 7 days of numbers. It is only called for adults, and only with demo data unless the project is on a paid Gemini plan. It never gets your note, name or email.
+3. **The reply is checked.** It must name two known tools, and can't mention a condition, a treatment, a phone number or a link.
+4. **A lookup table takes over** if Gemini isn't allowed, fails or takes over 12 seconds.
 
-**How it decides, in order:**
-
-1. **Crisis check, in plain code on the phone.** Mood 1, "I don't feel safe", or certain phrases in the note open the crisis lines. Gemini is not called.
-2. **Is Gemini allowed?** Only if you said you are 18 or older, and you are using demo data (or the project is on a paid Gemini plan).
-3. **Ask Gemini** for `{ summary, primaryRouteId, backupRouteId, reason }`. The reply is used only if both ids are known and different, the text names no condition or treatment, holds no phone number or link, and passes the length checks.
-4. **Otherwise use a lookup table** from what you picked. This also covers errors, no answer within 12 seconds, no connection, web and Expo Go. It needs no numbers, so you can check in before any data has arrived.
-
-**Where it sends you:** Wind-down, Brain dump, Reach out, Reset or Resources. It shows one main button and a smaller backup link, and never opens anything by itself.
-
-| File | What it does |
-|---|---|
-| [src/lib/checkInRouter.ts](src/lib/checkInRouter.ts) | The order above and the lookup table |
-| [src/lib/gemini.ts](src/lib/gemini.ts) | Prompt, Gemini call and reply checks |
-| [src/lib/crisis.ts](src/lib/crisis.ts) | Crisis checks |
-| [src/config/crisisPhrases.ts](src/config/crisisPhrases.ts) | The phrases that open the crisis lines |
-| [src/config/routes.ts](src/config/routes.ts) | The five destinations |
-| [app/check-in.tsx](app/check-in.tsx) | The screen |
+The app shows the suggestion and never opens anything by itself. The code is in [checkInRouter.ts](src/lib/checkInRouter.ts), [gemini.ts](src/lib/gemini.ts) and [crisis.ts](src/lib/crisis.ts).
 
 ## Features
 
-- **Sign up and sign in** with email and password (Firebase Auth), password reset, and stay signed in.
-- **Consent screen** that says what is read, stored and sent, and asks whether you are 18 or older.
-- **Three data sources:** Fitbit through the Google Health API, sleep you type in yourself, or **Demo month** (made-up data, no Fitbit needed).
-- **Today and History:** each number compared with your usual, with 14-night and 30-day charts. History also lists your check-ins with their notes.
-- **Check-in** (mood, what's going on, optional note) with a **Gemini router** that suggests one tool.
-- **Tools:**
-  - **Wind-down:** pick a bedtime and tick off three small things.
-  - **Brain dump:** sort worries into Today, Later or Let go. Never saved.
-  - **Reach out:** opens your messages app with a draft. Nothing sends by itself.
-  - **Reset:** 2 minutes of slow breathing.
-  - **Resources:** outside services, opened in the browser.
-- **Crisis lines** (9-8-8 and Kids Help Phone) at the bottom of every screen.
-- **Delete my data:** removes your stored data and your account.
+- Email sign up and sign in, with password reset
+- Data from a Fitbit, sleep you type in, or a Demo month
+- Today and History, with charts against your usual
+- Five tools: Wind-down, Brain dump, Reach out, Reset and Resources
+- Crisis lines on every screen
+- Delete my data, which removes your data and your account
 
 [FEATURES.md](FEATURES.md) describes every screen and rule.
 
 ## Privacy
 
-- **Stored in Firebase:** one summary per day (minutes asleep, resting heart rate, HRV), your usual values, your data source and demo month, check-ins (mood, options, note, suggestion), and your email, optional first name and age answer. No second-by-second heart rate data.
-- **Who can read it:** you, and whoever runs the Firebase project. Other users can't.
-- **Notes:** shown to you under each check-in in History. Never sent to Gemini.
-- **Sent to Gemini:** only what is listed under the router above, only for adults, and on the free plan only for demo data.
-- **Never saved:** brain dump text.
-- **On the phone:** only your sign-in, which is left out of Android backups. Signing out also signs Google out of Kilter, so the next person can't load your Fitbit data.
-- **Deleting:** Delete my data asks for your password, then removes the data and the account. You can also sign out or delete the account before agreeing to anything.
+Daily summaries, check-ins and notes are stored in Firebase. Only you and whoever runs the Firebase project can read them. Brain dump text is never saved. The consent screen lists everything that is stored and sent.
 
 ## Known limits
 
-- Android is the target. iOS is not set up.
-- Thresholds are starting points for testing, not clinical cutoffs.
-- The crisis phrase list has not been reviewed by a clinician. It can miss things, it sometimes reacts to an everyday use of a phrase, and nobody is alerted.
-- Fitbit has to be connected again after signing out, and every 7 days while Google sign-in is in testing mode.
-- Data syncs only while the app is open. There are no notifications.
-- Sleep can be typed in only for today.
+- The crisis phrases and thresholds have not been reviewed by a clinician. The phrase check can miss things, and nobody is alerted.
+- There are no notifications. Data syncs only while the app is open.
+- Browsers and Expo Go have no Gemini or Fitbit.
+- iOS is not set up.
 
 ## What's next
 
-- A notification when your numbers have been off for 3 days.
-- Clinician review of the thresholds, crisis phrases and wording.
-- Google's verification for the health scopes, so anyone can connect a Fitbit.
-- Entering sleep for earlier nights.
+- A notification when your numbers have been off for 3 days
+- Clinician review
+- Google's verification, so anyone can connect a Fitbit
 
 ## Tech stack
 
-- Expo SDK 58, React Native, TypeScript, Expo Router
-- Firebase Auth and Cloud Firestore (JS SDK)
-- Gemini (`gemini-3.1-flash-lite`) through Firebase AI Logic, protected by App Check
-- Google Health API for Fitbit data, with Google's Android sign-in library
-- Jest
+Expo SDK 58, TypeScript, Expo Router, Firebase Auth and Firestore, Gemini through Firebase AI Logic, Google Health API, Jest.
 
 ## Setup
 
-You need Node 22.18 or newer, Android Studio (SDK, JDK and an emulator with a Google Play image) or an Android phone, and your own Firebase project. The Firebase config is not in this repo.
-
-### 1. Clone and install
+You need Node 22.18 or newer, Android Studio and your own Firebase project.
 
 ```bash
 git clone https://github.com/AbhiramV010/kilter-app-Evolvere.git
 cd kilter-app-Evolvere
 npm install
-cp .env.example .env
+cp .env.example .env   # then fill it in
+npm run android
 ```
 
-### 2. Connect your own services
-
-Follow [docs/SETUP.md](docs/SETUP.md):
-
-- [Firebase](docs/SETUP.md#firebase) is needed for sign up, sign in and saving data.
-- [Gemini](docs/SETUP.md#gemini) is optional. Without it, check-ins use the lookup table.
-- [Fitbit](docs/SETUP.md#fitbit-through-google-health) is optional. Without it, use Demo month or type in your sleep.
-
-### 3. Run
-
-```bash
-npm run android   # builds and installs the dev build (first run, and after native changes)
-npm start         # later runs
-```
-
-After changing `app.config.ts`, run `npx expo prebuild --platform android --no-clean` before `npm run android`, which otherwise keeps the native folder it already has.
-
-For a quick look without building anything, run `npm start`, then press `w` for a browser, or press `s` to switch to Expo Go and scan the code with your phone. Neither has Gemini or Fitbit, which need native code that only the Android build includes.
-
-Checks: `npm test` and `npm run typecheck`.
+[docs/SETUP.md](docs/SETUP.md) covers Firebase, Gemini, Fitbit and running the app. Checks: `npm test` and `npm run typecheck`.
 
 ## Project structure
 
 ```
-app/              Screens (Expo Router)
-  (auth)/         Sign in and sign up
-  (tabs)/         Today, Tools, History, Settings
-  *.tsx           Consent, Connect, check-in, the tools, delete account
-src/
-  components/     Shared UI, charts, crisis footer
-  config/         Routes, check-in options, crisis phrases, thresholds, resources
-  lib/            Auth, data, the usual-value math, sync, Google Health, Gemini
-  theme.ts        Colours, fonts, spacing
+app/              Screens
+src/components/   Shared UI
+src/config/       Routes, crisis phrases, thresholds
+src/lib/          Auth, data, usual values, Gemini, Google Health
 __tests__/        Jest tests
-assets/           Icons and fonts
-docs/             Firebase, Gemini and Fitbit setup
-plugins/          Expo config plugin for a Windows build fix
-scripts/          Resource seeding and font build
 firestore.rules   Each user can reach only their own data
 ```
 
