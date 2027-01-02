@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Body, Button, LoadingScreen, Notice, Screen, Title } from '../src/components/ui';
 import { signOut } from '../src/lib/auth';
 import { hasConsented } from '../src/lib/consent';
+import { MessageProvider } from '../src/lib/message';
 import { SessionProvider, useSession } from '../src/lib/session';
 import { colors } from '../src/theme';
 
@@ -90,9 +91,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       {ready ? (
-        <SessionProvider>
-          <RootStack />
-        </SessionProvider>
+        <MessageProvider>
+          <SessionProvider>
+            <RootStack />
+          </SessionProvider>
+        </MessageProvider>
       ) : (
         <LoadingScreen />
       )}

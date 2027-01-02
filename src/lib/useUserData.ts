@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import { THRESHOLDS } from '../config/thresholds';
 import { fromServer, loadCheckIns, loadDays } from './data';
 import { addDays, todayKey } from './dates';
-import { GoogleHealthAuthError } from './googleHealth';
+import { GoogleHealthAuthError, GoogleHealthError } from './googleHealth';
 import { useSession } from './session';
 import { loadDemoData, refreshGoogleHealth } from './sync';
 import type { CheckIn, DayMetrics } from './types';
@@ -86,9 +86,11 @@ export function useUserData({ syncGoogle = false }: { syncGoogle?: boolean } = {
         }
         if (__DEV__) console.warn('Loading data failed', e);
         setError(
-          hasNumbers()
-            ? "Couldn't get your newest numbers. Pull down to try again."
-            : "Couldn't load your data. Check your connection, then pull down to try again.",
+          e instanceof GoogleHealthError
+            ? e.message // already written for the user
+            : hasNumbers()
+              ? "Couldn't get your newest numbers. Pull down to try again."
+              : "Couldn't load your data. Check your connection, then pull down to try again.",
         );
       } finally {
         if (isLatest()) setRefreshing(false);

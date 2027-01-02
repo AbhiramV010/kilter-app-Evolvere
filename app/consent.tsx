@@ -59,9 +59,11 @@ export default function Consent() {
           days in a row.
         </Section>
         <Section heading="Where it's stored">
-          Your email, first name (if you gave one), age answer, daily summaries and check-ins (mood, what you picked, and
-          optional note) are saved to your account in Google Firebase. Other people using Kilter can't see them, but the
-          people who run Kilter could. We never store second-by-second heart rate data.
+          Your email, first name (if you gave one), age answer, chosen data source, demo month (if you pick one), daily
+          summaries, the usual values worked out from them, and check-ins (mood, what you picked, the suggestion, and
+          optional note) are saved to your account in Google Firebase. Your notes appear in History, under each check-in.
+          Other people using Kilter can't see any of this, but the people who run Kilter could. We never store
+          second-by-second heart rate data.
         </Section>
         <Section heading="Check-in suggestions">{GEMINI_PAID ? AI_TEXT.paid : AI_TEXT.free}</Section>
         <Section heading="If you might be in crisis">

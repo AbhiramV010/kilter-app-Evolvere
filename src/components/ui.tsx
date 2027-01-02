@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMessage } from '../lib/message';
 import { colors, shape, ripple, spacing, type } from '../theme';
 import { CrisisFooter } from './CrisisFooter';
 import { Icon, type IconName } from './Icon';
@@ -43,6 +44,7 @@ export function Screen({
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
+      <MessageBanner />
       {top}
       {/* Android draws edge-to-edge, so the window doesn't shrink for the keyboard: pad instead. */}
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -64,6 +66,7 @@ export function Screen({
 export function LoadingScreen({ label }: { label?: string }) {
   return (
     <SafeAreaView style={styles.safe}>
+      <MessageBanner />
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
         {label ? <Text style={styles.loadingLabel}>{label}</Text> : null}
@@ -215,6 +218,37 @@ export function Notice({ children, tone = 'error' }: { children: ReactNode; tone
   );
 }
 
+/** The message from src/lib/message.tsx, pinned above the page on whichever screen is open. */
+function MessageBanner() {
+  const { message, showMessage } = useMessage();
+  if (!message) return null;
+  const { icon, bg, fg } = NOTICES[message.tone];
+  return (
+    <View style={styles.banner}>
+      <View
+        style={[styles.notice, { backgroundColor: bg, marginBottom: 0 }]}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+      >
+        <Icon name={icon} size={20} color={fg} />
+        <View style={styles.flex}>
+          <Text style={[styles.bannerTitle, { color: fg }]}>{message.title}</Text>
+          <Text style={[type.bodySmall, { color: fg }]}>{message.text}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close message"
+          onPress={() => showMessage(null)}
+          android_ripple={ripple}
+          style={styles.bannerClose}
+        >
+          <Icon name="close" size={20} color={fg} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** Segmented list: rows share one rounded outline, separated by thin gaps. */
 export function List({ children }: { children: ReactNode }) {
   return <View style={styles.list}>{children}</View>;
@@ -342,6 +376,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   noticeText: { ...type.bodySmall, flex: 1 },
+  banner: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingTop: spacing.sm },
+  bannerTitle: { ...type.strong, marginBottom: spacing.xs },
+  bannerClose: {
+    width: 48,
+    height: 48,
+    margin: -spacing.sm,
+    borderRadius: shape.full,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   list: { borderRadius: shape.lg, overflow: 'hidden', gap: 2, marginBottom: spacing.lg },
   row: {
     minHeight: 64,

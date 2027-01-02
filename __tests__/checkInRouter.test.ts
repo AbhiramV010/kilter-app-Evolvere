@@ -75,6 +75,35 @@ describe('when Gemini may be used', () => {
   });
 });
 
+describe('with no numbers yet', () => {
+  const none = { last7: [], usual: { sleepMin: null, restingHr: null, hrv: null } };
+  const loadNone = jest.fn(async () => none);
+
+  it.each(CHECK_IN_OPTIONS.map((o) => o.id).filter((id) => id !== 'unsafe'))('still suggests a tool for "%s"', async (id) => {
+    for (const source of ['manual', 'google-health'] as const) {
+      const result = await routeCheckIn({ mood: 3, options: [id], note: '' }, { isAdult: true, source }, loadNone, false);
+      expect(result).toEqual({ kind: 'suggestion', ...lookUpRoute([id]) });
+    }
+    expect(askGemini).not.toHaveBeenCalled();
+  });
+
+  it('still suggests a tool when only a mood was picked', async () => {
+    const result = await routeCheckIn({ mood: 3, options: [], note: '' }, { isAdult: false, source: 'manual' }, loadNone);
+    expect(result).toMatchObject({ kind: 'suggestion', primaryRouteId: 'reset' });
+  });
+
+  it('still opens the crisis screen', async () => {
+    expect(await routeCheckIn({ mood: 1, options: [], note: '' }, { isAdult: true, source: 'manual' }, loadNone)).toEqual({ kind: 'crisis' });
+  });
+
+  it('uses the lookup table when Gemini is allowed but has nothing to go on', async () => {
+    jest.mocked(askGemini).mockResolvedValueOnce(null);
+    const result = await routeCheckIn(answers, { isAdult: true, source: 'google-health' }, loadNone, true);
+    expect(askGemini).toHaveBeenCalledWith({ mood: 3, options: ['sleep'], ...none });
+    expect(result).toEqual({ kind: 'suggestion', ...lookUpRoute(['sleep']) });
+  });
+});
+
 it('uses the lookup table when Gemini takes too long', async () => {
   jest.useFakeTimers();
   try {

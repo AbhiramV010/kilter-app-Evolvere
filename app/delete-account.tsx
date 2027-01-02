@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import { Body, Button, CloseBar, Field, Notice, Screen, Title } from '../src/components/ui';
 import { authErrorMessage, errorCode } from '../src/lib/auth';
 import { deleteEverything } from '../src/lib/deleteEverything';
 import { REMOVE_ACCESS_YOURSELF } from '../src/lib/googleHealth';
+import { useMessage } from '../src/lib/message';
 import { useHome, useSession } from '../src/lib/session';
 
 function passwordError(e: unknown): string {
@@ -16,6 +16,7 @@ function passwordError(e: unknown): string {
 
 export default function DeleteAccount() {
   const { user, profile, setLeaving } = useSession();
+  const { showMessage } = useMessage();
   const home = useHome();
   const close = () => (router.canGoBack() ? router.back() : router.replace(home));
   const [password, setPassword] = useState('');
@@ -33,6 +34,7 @@ export default function DeleteAccount() {
     if (!user || !password) return;
     setBusy(true);
     setError(null);
+    showMessage(null);
     const usedFitbit = profile?.source === 'google-health';
     let confirmed = false;
     try {
@@ -42,14 +44,20 @@ export default function DeleteAccount() {
         confirmed = true;
         setLeaving(true); // show a spinner instead of screens reacting to the half-deleted profile
       });
-      // The sign-in guard then shows the sign-in screen.
-      if (usedFitbit && !googleRevoked) Alert.alert('Your data and account are deleted', REMOVE_ACCESS_YOURSELF);
+      // The sign-in guard then shows the sign-in screen, with this message on it.
+      if (usedFitbit && !googleRevoked) {
+        showMessage({ title: 'Your data and account are deleted', text: REMOVE_ACCESS_YOURSELF, tone: 'info' });
+      }
     } catch (e) {
       if (__DEV__) console.warn('Delete failed', e);
       if (confirmed) {
         // The spinner replaced this screen, so its own error message would never be seen.
         setLeaving(false);
-        Alert.alert("Couldn't delete everything", 'Check your connection, then delete your data again to finish.');
+        showMessage({
+          title: "Couldn't delete everything",
+          text: 'Check your connection, then delete your data again to finish.',
+          tone: 'error',
+        });
       } else {
         setError(passwordError(e));
         setPassword('');

@@ -15,9 +15,8 @@
 // Docs: https://developers.google.com/health/data-types, /health/filters,
 //       /health/reference/rest/v4/users.dataTypes.dataPoints
 
-import { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
-import { Platform } from 'react-native';
 import { addDays, dateRange } from './dates';
+import { HAS_NATIVE_MODULES } from './nativeModules';
 import type { DayMetrics } from './types';
 import { withTimeout } from './withTimeout';
 
@@ -48,20 +47,32 @@ const NEEDS_PERMISSION = 'Kilter needs permission to read your sleep and heart d
 export const REMOVE_ACCESS_YOURSELF =
   "Google didn't confirm that Kilter's access was removed. You can remove it yourself at myaccount.google.com/connections.";
 
-let configured = false;
-function configure() {
-  if (configured) return;
-  // No webClientId / offlineAccess: we never send tokens to a server, so none is needed.
-  GoogleSignin.configure({ scopes: HEALTH_SCOPES });
-  configured = true;
+type GoogleLibrary = typeof import('@react-native-google-signin/google-signin');
+let library: GoogleLibrary | null = null;
+
+/**
+ * Google's sign-in library, loaded and set up the first time it is needed. Importing it at the top of
+ * this file would crash Expo Go at startup, because almost every screen loads this file. Only call this
+ * when HAS_NATIVE_MODULES is true.
+ */
+function google(): GoogleLibrary {
+  if (!library) {
+    const loaded: GoogleLibrary = require('@react-native-google-signin/google-signin');
+    // No webClientId / offlineAccess: we never send tokens to a server, so none is needed.
+    loaded.GoogleSignin.configure({ scopes: HEALTH_SCOPES });
+    library = loaded;
+  }
+  return library;
 }
 
 /** Interactive: shows Google's account picker and consent screen. Call from a button press. */
 export async function connectGoogleHealth(): Promise<void> {
-  if (Platform.OS === 'web') {
-    throw new GoogleHealthError('Fitbit only connects in the Android app. Here, enter sleep yourself or use demo data.');
+  if (!HAS_NATIVE_MODULES) {
+    throw new GoogleHealthError(
+      'Fitbit only connects in the installed Android app, not in Expo Go or a browser. Here, enter sleep yourself or use a demo month.',
+    );
   }
-  configure();
+  const { GoogleSignin, isCancelledResponse } = google();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }).catch(() => {
     throw new GoogleHealthError('Connecting a Fitbit needs an up-to-date Google Play services on this phone.');
   });
@@ -84,8 +95,8 @@ export async function connectGoogleHealth(): Promise<void> {
 
 /** Signs Google out of Kilter on this phone. Kilter's permission stays on Google's side. */
 export async function forgetGoogleAccount(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  configure();
+  if (!HAS_NATIVE_MODULES) return;
+  const { GoogleSignin } = google();
   try {
     if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
   } catch (e) {
@@ -99,8 +110,8 @@ export async function forgetGoogleAccount(): Promise<void> {
  * so that the user can be told how to remove it themselves.
  */
 export async function disconnectGoogleHealth(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  configure();
+  if (!HAS_NATIVE_MODULES) return false;
+  const { GoogleSignin } = google();
   let revoked = false;
   try {
     if (GoogleSignin.hasPreviousSignIn()) {
@@ -119,6 +130,7 @@ const TEMPORARY_CODES = ['7', '8', '14', '15'];
 
 /** True for failures that say nothing about the login, so they must not be reported as an expired one. */
 function isTemporary(e: unknown): boolean {
+  const { isErrorWithCode, statusCodes } = google();
   if (!isErrorWithCode(e)) return false;
   if (e.code === statusCodes.IN_PROGRESS || TEMPORARY_CODES.includes(e.code)) return true;
   return /network|unavailable|internal|time(d )?out/i.test(e.message); // getTokens() only says it in words
@@ -129,7 +141,11 @@ function isTemporary(e: unknown): boolean {
  * GoogleHealthAuthError when the grant is gone. In Google's "testing" mode that happens every 7 days.
  */
 async function getAccessToken(): Promise<string> {
-  configure();
+  // Not a GoogleHealthAuthError: nothing has expired, so Today stays open with the stored numbers.
+  if (!HAS_NATIVE_MODULES) {
+    throw new GoogleHealthError('New Fitbit numbers only load in the installed Android app, not in Expo Go or a browser.');
+  }
+  const { GoogleSignin } = google();
   try {
     const silent = await GoogleSignin.signInSilently();
     if (silent.type !== 'success') throw new GoogleHealthAuthError();
@@ -161,7 +177,7 @@ async function fetchDataPoints(path: string, filter: string): Promise<any[]> {
       // The cached token may be stale. Clear it, get a new one, and try this page again once.
       if (retried) throw new GoogleHealthAuthError();
       retried = true;
-      await GoogleSignin.clearCachedAccessToken(token);
+      await google().GoogleSignin.clearCachedAccessToken(token);
       token = await getAccessToken();
       page--;
       continue;

@@ -93,6 +93,7 @@ export default function History() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.checkInDate}>{shortLabel(c.date)}{c.sample ? ' · Demo' : ''}</Text>
                 <Text style={styles.checkInSummary}>{c.summary}</Text>
+                {!!c.note && <Text style={styles.checkInNote}>Your note: {c.note}</Text>}
               </View>
             </View>
           ))}
@@ -132,4 +133,5 @@ const styles = StyleSheet.create({
   moodOf: { ...type.caption, color: colors.onSurfaceVariant },
   checkInDate: { ...type.strong, color: colors.onSurface, marginBottom: spacing.xs },
   checkInSummary: { ...type.bodySmall, color: colors.onSurfaceVariant },
+  checkInNote: { ...type.bodySmall, color: colors.onSurface, marginTop: spacing.xs },
 });

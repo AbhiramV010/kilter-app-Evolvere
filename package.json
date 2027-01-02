@@ -1,6 +1,10 @@
 {
   "name": "kilter",
   "version": "1.0.0",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.3",

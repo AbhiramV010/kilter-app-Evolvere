@@ -12,12 +12,13 @@
 //
 // Those packages are loaded with import() on the first check-in, not at the top of the
 // file: @react-native-firebase/ai has a circular import that crashes the web app at
-// startup. This app has no Gemini setup for web, so web always uses the lookup table.
+// startup. They need Kilter's own Android build (see nativeModules.ts), so web and Expo Go
+// always use the lookup table.
 
 import type { AI } from '@react-native-firebase/ai';
-import { Platform } from 'react-native';
 import { optionLabel, type OptionId } from '../config/checkInOptions';
 import { ROUTES, isRouteId } from '../config/routes';
+import { HAS_NATIVE_MODULES } from './nativeModules';
 import { METRICS } from './usual';
 import type { Suggestion } from './checkInRouter';
 import type { UsualValues, DayMetrics, MetricKey } from './types';
@@ -137,7 +138,7 @@ async function getAIInstance(): Promise<AI> {
 
 /** Asks Gemini for a suggestion. Never throws: on any problem it returns null. */
 export async function askGemini(input: GeminiInput): Promise<Suggestion | null> {
-  if (Platform.OS === 'web') return null;
+  if (!HAS_NATIVE_MODULES) return null;
   try {
     const { getGenerativeModel, Schema } = await import('@react-native-firebase/ai');
     // The schema limits both ids to the known ones; parseGeminiResponse checks again anyway.

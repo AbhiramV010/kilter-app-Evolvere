@@ -4,7 +4,7 @@ Kilter is an Android app for students. It learns what is usual for one person fr
 
 It never diagnoses. It only describes changes compared with the person's own usual.
 
-This file describes what the code does. Setup is in [README.md](README.md).
+This file describes what the code does. Setup is in [README.md](README.md#setup) and [docs/SETUP.md](docs/SETUP.md).
 
 ## 1. App flow
 
@@ -40,7 +40,7 @@ There is no Google sign-in for accounts. Google is only used to connect Fitbit d
 
 Files: `app/consent.tsx`, `src/lib/consent.ts`
 
-- Shown before any data is connected. It covers what is read, why, where it is stored and who could read it, what is sent to Gemini, the crisis check, how to delete everything, and that Kilter is not a medical device.
+- Shown before any data is connected. It covers what is read, why, everything that is stored, where, and who could read it, that notes appear in History, what is sent to Gemini, the crisis check, how to delete everything, and that Kilter is not a medical device.
 - **Asks "Are you 18 or older?"** Either answer is fine. Under 18, Gemini is never called.
 - Saves `consentedAt`, `isAdult` and `consentScope`.
 - Shows again for accounts that were never asked their age, or that agreed before real numbers could be sent (if the paid Gemini setting is later turned on).
@@ -70,7 +70,7 @@ File: `src/lib/googleHealth.ts`
 - **Later refreshes** re-read the last 7 days, so late-syncing devices fill in. This happens when Today opens or the app is reopened, at most every 15 minutes, or on pull to refresh. Stored numbers show first.
 - **No data returned:** Connect explains that the Fitbit may not have synced. Stored days are not touched. The source is set to Fitbit unless demo days are stored, which would then be mislabelled.
 - **Expired or revoked login:** the user goes back to Connect. The message explains that Google requires a new sign-in every 7 days while the app is in testing mode, and after signing out. "Go to Today" still shows the stored numbers.
-- **No connection, or a problem at Google:** the stored numbers stay on screen with a notice.
+- **No connection, or a problem at Google:** the stored numbers stay on screen with a notice. The same goes for Expo Go and web, where Fitbit can't connect or refresh.
 - **Cancelled or refused login:** a message says that only approved accounts can connect for now, and suggests a demo month.
 - While Google sign-in is in testing mode, only listed test users can connect.
 - There is no client secret in the app.
@@ -128,7 +128,7 @@ These are starting points for testing, not clinical cutoffs.
 File: `app/(tabs)/today.tsx`
 
 - **Headline** on one line: "4 days off your usual", "A bit off your usual", "Different from usual", "Close to your usual", "Learning your usual", "No recent numbers", "No numbers yet" or "Numbers not loaded".
-- **Check-in panel** when flagged. It is the only solid block of colour on the screen. Otherwise there is a "Check in anyway" button once there is data. After checking in today, a thank-you message and "Check in again" replace both.
+- **Check-in panel** when flagged. It is the only solid block of colour on the screen. Otherwise there is a "Check in anyway" button, or "Check in" while there are no numbers yet, because a check-in doesn't need any. After checking in today, a thank-you message and "Check in again" replace both.
 - **Sleep:** the latest night in very large type, how far it is from usual, and a 14-night bar chart with a dashed line at the usual value.
 - **Resting heart rate and HRV:** side by side in one card, with how far each is from usual.
 - Values and bars are bright when off the usual. The text says so too.
@@ -154,7 +154,12 @@ Files: `src/lib/crisis.ts`, `src/config/crisisPhrases.ts`
 
 Mood 1, "I don't feel safe", or a crisis phrase in the note (English and some French) opens "Talk to someone now", with buttons to call or text 9-8-8 and Kids Help Phone, and a line about 9-1-1. This is plain code on the phone, with no network needed. Gemini is not called and nobody is alerted.
 
-The phrase check ignores capitals, accents, punctuation, stretched letters ("dieeee") and common spellings ("can not", "wanna", "my self"). It leans towards matching too much. Brain dump runs the same check and shows the same lines.
+The phrase check covers wanting to die or not wake up, wanting it all to end, feeling that nobody would care, self-harm, and being hurt, threatened or followed by someone ("my dad hits me", for any family member, partner or other person).
+
+- It ignores capitals, accents, punctuation, stretched letters ("dieeee"), common spellings ("can not", "wanna", "noone") and filler words in the middle ("I don't even want to be here").
+- If a phrase could go either way, such as "end things", it shows the crisis lines. A false alarm only shows two phone numbers.
+- A short list of everyday wordings is left alone, such as "in danger of failing" and "ran 5 kms". They never hide a real phrase in the same note.
+- The text is never logged or sent anywhere. Brain dump runs the same check and shows the same lines.
 
 The check-in is saved after the result is on screen. If it can't be saved within 10 seconds, the result still shows with a warning. If no mood was picked, the crisis lines show and nothing is saved.
 
@@ -162,7 +167,7 @@ The check-in is saved after the result is on screen. If it can't be saved within
 
 Files: `src/lib/gemini.ts`, `src/lib/checkInRouter.ts`, `src/config/routes.ts`
 
-**When Gemini is called:** only for users who said they are 18 or older, and only on demo data unless `EXPO_PUBLIC_GEMINI_PAID=1`. Never on web, and never after a crisis check.
+**When Gemini is called:** only for users who said they are 18 or older, and only on demo data unless `EXPO_PUBLIC_GEMINI_PAID=1`. Never on web or in Expo Go, and never after a crisis check.
 
 - Uses Firebase AI Logic with the model `gemini-3.1-flash-lite`. The Gemini key is not in the app.
 - Firebase App Check: the debug provider in dev builds, Play Integrity in release builds.
@@ -215,7 +220,7 @@ File: `app/(tabs)/history.tsx`
 - The usual value and the number of days off it.
 - Sleep is a bar chart with a dashed line at the usual value. The others are line charts over the shaded usual range.
 - Days off the usual are bright, missing days are gaps, and dots under the chart mark check-in days.
-- The 10 most recent check-ins from the last 35 days, with date, mood and summary, or a line saying there are none yet.
+- The 10 most recent check-ins from the last 35 days, with date, mood, summary and the note if there is one, or a line saying there are none yet.
 - Pull down to reload.
 
 ## 11. Settings
@@ -223,11 +228,12 @@ File: `app/(tabs)/history.tsx`
 Files: `app/(tabs)/settings.tsx`, `app/delete-account.tsx`, `src/lib/deleteEverything.ts`
 
 - **Data source:** shows the current one.
-- **Disconnect Fitbit:** revokes Google access and returns to Connect. Stored days stay until they are deleted or replaced. If Google doesn't confirm, the app says so and how to remove the access by hand.
+- **Disconnect Fitbit:** revokes Google access and returns to Connect. Stored days stay until they are deleted or replaced. If Google doesn't confirm, a message says so and how to remove the access by hand.
 - **Change data source:** shown for the other sources. Opens Connect. The current source stays until another is picked.
 - **Account:** shows the first name and email, with sign out.
 - **Delete my data:** asks for the password again, and nothing is deleted unless it is right. Closing the screen while the password is being checked cancels it. It then revokes Google access, deletes all days, check-ins and the profile, and last of all the sign-in account.
 - If the connection drops part-way through deleting, the account is still there and the user is told to delete again to finish.
+- **Messages that outlast a screen** (`src/lib/message.tsx`): disconnecting and deleting close the screen they start from, so their messages are pinned to the top of whichever screen comes next, including sign-in, until they are closed.
 
 ## 12. Crisis footer
 
@@ -268,14 +274,13 @@ Nothing but the sign-in is kept on the phone. Android backups are off, so it isn
 - **Local emulators:** `npm run emulators` with `EXPO_PUBLIC_USE_FIREBASE_EMULATORS=1` runs Auth and Firestore locally, in dev builds only.
 - **Config check:** the app stops with a clear error if a Firebase value in `.env` is missing or still a placeholder.
 - **Windows build fix:** `plugins/withWindowsLongPathCMake.js` uses CMake 3.31.6 when it is installed, to avoid long-path errors.
-- **Tests:** `npm test` covers the usual-value rules, demo months, manual sleep, Fitbit import, what gets stored and deleted, crisis checks, check-in routing, the tools, email checks, sign-in error messages, password reset, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
+- **Tests:** `npm test` covers the usual-value rules, demo months, manual sleep, Fitbit import, what gets stored and deleted, crisis checks, opening every screen without the native modules (as in Expo Go), check-in routing, the tools, email checks, sign-in error messages, password reset, Gemini prompt and reply checks, and Google Health parsing. `npm run typecheck` checks types.
 
 ## 16. Current limits
 
-- Android is the main target. iOS is not set up. On web there is no Gemini, so check-ins use the lookup table.
+- Android is the main target. iOS is not set up. Web and Expo Go have no Gemini or Fitbit, so check-ins there use the lookup table.
 - Kilter needs a connection to open. Numbers and check-ins are not kept on the phone.
 - Fitbit has to be connected again after signing out.
 - Sleep can only be typed in for today, not for earlier nights.
 - Data only syncs while the app is open. There are no notifications.
-- Notes are saved but not shown anywhere in the app.
 - The launch screen is white before the dark app appears.

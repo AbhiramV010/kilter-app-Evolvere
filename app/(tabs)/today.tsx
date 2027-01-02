@@ -85,7 +85,7 @@ export default function Today() {
   const today = new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
   // Once they've checked in today, swap the invitation for a quiet thank-you.
   const checkedInToday = checkIns.some((c) => c.date === todayKey());
-  const canCheckIn = !!latest && !checkedInToday;
+  const canCheckIn = !checkedInToday; // also with no numbers yet: the suggestion comes from what they pick
   const todaysSleep = byDate.get(todayKey())?.sleepMin ?? null;
   const nothingLoaded = !loaded; // the numbers may well exist, so don't say there are none
   const openCheckIn = () => router.push('/check-in');
@@ -201,7 +201,9 @@ export default function Today() {
         )
       )}
 
-      {canCheckIn && !flagged && <Button title="Check in anyway" variant="secondary" onPress={openCheckIn} style={styles.checkIn} />}
+      {canCheckIn && !flagged && (
+        <Button title={latest ? 'Check in anyway' : 'Check in'} variant="secondary" onPress={openCheckIn} style={styles.checkIn} />
+      )}
       <Text style={styles.footnote}>
         Your usual is the middle value of your last {THRESHOLDS.windowDays} days. Kilter describes changes; it doesn't
         diagnose anything.

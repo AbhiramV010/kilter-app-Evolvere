@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 import { List, ListRow, Notice, Screen, Title } from '../../src/components/ui';
 import { signOut } from '../../src/lib/auth';
 import { updateUserDoc } from '../../src/lib/data';
 import { REMOVE_ACCESS_YOURSELF, disconnectGoogleHealth } from '../../src/lib/googleHealth';
+import { useMessage } from '../../src/lib/message';
 import { useSession } from '../../src/lib/session';
 import type { DataSource } from '../../src/lib/types';
 
@@ -16,6 +16,7 @@ const SOURCE_LABELS: Record<DataSource, string> = {
 
 export default function Settings() {
   const { user, profile } = useSession();
+  const { showMessage } = useMessage();
   const uid = user?.uid;
   const [busy, setBusy] = useState<'disconnect' | 'signout' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +26,17 @@ export default function Settings() {
     if (!uid) return;
     setBusy('disconnect');
     setError(null);
+    showMessage(null);
     try {
       const revoked = await disconnectGoogleHealth();
-      // Shown before the write: offline, the write only fails once this screen has already closed.
-      if (!revoked) Alert.alert('Fitbit disconnected', `Kilter has stopped reading your Fitbit data. ${REMOVE_ACCESS_YOURSELF}`);
+      // Shown before the write, which closes this screen. The message stays open on Connect.
+      if (!revoked) {
+        showMessage({
+          title: 'Fitbit disconnected',
+          text: `Kilter has stopped reading your Fitbit data. ${REMOVE_ACCESS_YOURSELF}`,
+          tone: 'info',
+        });
+      }
       // Clearing the source closes the tabs; the guards in _layout.tsx then open Connect.
       await updateUserDoc(uid, { source: null });
     } catch {
