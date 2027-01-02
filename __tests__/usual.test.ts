@@ -1,14 +1,14 @@
 import { THRESHOLDS } from '../src/config/thresholds';
 import {
   compareToUsual,
-  computeBaseline,
+  computeUsual,
   countDaysWithData,
   evaluate,
   isDayOff,
   median,
   normalRange,
   offMetrics,
-} from '../src/lib/baseline';
+} from '../src/lib/usual';
 import { addDays } from '../src/lib/dates';
 import type { DayMetrics } from '../src/lib/types';
 
@@ -35,21 +35,21 @@ describe('median', () => {
   });
 });
 
-describe('computeBaseline', () => {
+describe('computeUsual', () => {
   it('ignores missing values', () => {
     const days = withChanges(usualDays(5), { '2026-12-19': { sleepMin: null, hrv: null } });
-    expect(computeBaseline(days)).toEqual(USUAL);
+    expect(computeUsual(days)).toEqual(USUAL);
   });
 
   it('only uses the last windowDays days', () => {
     // 10 old days with very different values, then a full window of usual days.
     const old = usualDays(10, addDays('2026-12-20', -THRESHOLDS.windowDays)).map((d) => ({ ...d, sleepMin: 100 }));
     const recent = usualDays(THRESHOLDS.windowDays);
-    expect(computeBaseline([...old, ...recent]).sleepMin).toBe(USUAL.sleepMin);
+    expect(computeUsual([...old, ...recent]).sleepMin).toBe(USUAL.sleepMin);
   });
 
   it('returns nulls with no data', () => {
-    expect(computeBaseline([])).toEqual({ sleepMin: null, restingHr: null, hrv: null });
+    expect(computeUsual([])).toEqual({ sleepMin: null, restingHr: null, hrv: null });
   });
 });
 

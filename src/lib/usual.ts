@@ -1,5 +1,5 @@
-// The baseline math. Pure functions only: no Firebase, no network, no React,
-// so every rule here can be unit tested (see __tests__/baseline.test.ts).
+// Works out what is usual for one person. Pure functions only: no Firebase, no network, no React,
+// so every rule here can be unit tested (see __tests__/usual.test.ts).
 //
 // The numbers come from src/config/thresholds.ts. They are starting points for
 // testing, not clinical cutoffs, and nothing here diagnoses anything: it only
@@ -7,7 +7,7 @@
 
 import { THRESHOLDS, type Thresholds } from '../config/thresholds';
 import { addDays } from './dates';
-import type { Baseline, DayMetrics, MetricKey } from './types';
+import type { UsualValues, DayMetrics, MetricKey } from './types';
 
 export const METRICS: MetricKey[] = ['sleepMin', 'restingHr', 'hrv'];
 
@@ -36,7 +36,7 @@ export function windowDays(days: DayMetrics[], t: Thresholds = THRESHOLDS): DayM
 }
 
 /** The user's normal: the median of each metric over the window, ignoring missing values. */
-export function computeBaseline(days: DayMetrics[], t: Thresholds = THRESHOLDS): Baseline {
+export function computeUsual(days: DayMetrics[], t: Thresholds = THRESHOLDS): UsualValues {
   const inWindow = windowDays(days, t);
   const valuesFor = (key: MetricKey) =>
     inWindow.map((d) => d[key]).filter((v): v is number => typeof v === 'number');
@@ -86,13 +86,13 @@ export function isMetricOff(
 }
 
 /** Which metrics were off on this day (empty array = a usual day). */
-export function offMetrics(day: DayMetrics, baseline: Baseline, t: Thresholds = THRESHOLDS): MetricKey[] {
-  return METRICS.filter((key) => isMetricOff(key, day[key], baseline[key], t));
+export function offMetrics(day: DayMetrics, usual: UsualValues, t: Thresholds = THRESHOLDS): MetricKey[] {
+  return METRICS.filter((key) => isMetricOff(key, day[key], usual[key], t));
 }
 
 /** A day is "off" if any one metric crossed its threshold. */
-export function isDayOff(day: DayMetrics, baseline: Baseline, t: Thresholds = THRESHOLDS): boolean {
-  return offMetrics(day, baseline, t).length > 0;
+export function isDayOff(day: DayMetrics, usual: UsualValues, t: Thresholds = THRESHOLDS): boolean {
+  return offMetrics(day, usual, t).length > 0;
 }
 
 /** How a value compares with the usual band, in neutral words for the UI. */
@@ -113,13 +113,13 @@ export function compareToUsual(
 
 const hasData = (day: DayMetrics) => METRICS.some((key) => day[key] != null);
 
-/** Days that have at least one value. Used for the "learning your baseline" countdown. */
+/** Days that have at least one value. Used for the "learning your usual" countdown. */
 export function countDaysWithData(days: DayMetrics[]): number {
   return normalize(days).filter(hasData).length;
 }
 
 export interface Evaluation {
-  baseline: Baseline;
+  usual: UsualValues;
   daysWithData: number;
   learning: boolean; // true until minDaysBeforeFlags days of data exist
   latest: DayMetrics | null; // newest day we have
@@ -136,7 +136,7 @@ export interface Evaluation {
  */
 export function evaluate(days: DayMetrics[], today: string, t: Thresholds = THRESHOLDS): Evaluation {
   const sorted = normalize(days);
-  const baseline = computeBaseline(sorted, t);
+  const usual = computeUsual(sorted, t);
   const daysWithData = countDaysWithData(sorted);
   const learning = daysWithData < t.minDaysBeforeFlags;
   const latest = sorted.length ? sorted[sorted.length - 1] : null;
@@ -150,13 +150,13 @@ export function evaluate(days: DayMetrics[], today: string, t: Thresholds = THRE
   if (latest) {
     for (let date = latest.date; ; date = addDays(date, -1)) {
       const day = byDate.get(date);
-      if (!day || !isDayOff(day, baseline, t)) break;
+      if (!day || !isDayOff(day, usual, t)) break;
       offStreak++;
     }
   }
 
   return {
-    baseline,
+    usual,
     daysWithData,
     learning,
     latest,

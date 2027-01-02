@@ -1,3 +1,4 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { ToolScreen } from '../src/components/ToolScreen';
@@ -42,6 +43,15 @@ export default function Reset() {
       cancelled = true;
     };
   }, [running, phase, scale]);
+
+  // Nobody touches the phone for these two minutes, so stop the screen from turning itself off.
+  useEffect(() => {
+    if (!running) return;
+    activateKeepAwakeAsync('reset').catch(() => {});
+    return () => {
+      deactivateKeepAwake('reset').catch(() => {});
+    };
+  }, [running]);
 
   function start() {
     scale.setValue(SMALL);

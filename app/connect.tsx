@@ -1,14 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AccountLinks } from '../src/components/AccountLinks';
 import { Body, Button, List, ListRow, Notice, Screen, Title } from '../src/components/ui';
 import { hasManualDays, startManualEntry } from '../src/lib/data';
 import { DEMO_SCENARIOS } from '../src/lib/demoData';
-import { GoogleHealthAuthError, GoogleHealthCancelledError } from '../src/lib/googleHealth';
+import { GoogleHealthError, disconnectGoogleHealth } from '../src/lib/googleHealth';
 import { useSession } from '../src/lib/session';
 import { connectAndImportGoogleHealth, loadDemoData } from '../src/lib/sync';
 import type { DemoScenario } from '../src/lib/types';
 import { card, colors, spacing, type } from '../src/theme';
+
+// Goes back to the tabs if they are still open underneath, instead of opening a second set.
+const goToToday = () => router.dismissTo('/today');
 
 export default function Connect() {
   const { user, profile } = useSession();
@@ -32,16 +36,21 @@ export default function Connect() {
         setBusy(null);
         return;
       }
-      router.replace('/today');
+      goToToday();
     } catch (e) {
-      if (e instanceof GoogleHealthCancelledError) setError('Connection cancelled. You can try again any time.');
-      else if (e instanceof GoogleHealthAuthError) setError(e.message);
+      if (e instanceof GoogleHealthError) setError(e.message);
       else {
         if (__DEV__) console.warn('Connect failed', e);
-        setError("Couldn't connect to Google Health. Check your internet connection and try again.");
+        setError("Couldn't connect to Google Health. Please try again in a moment.");
       }
       setBusy(null);
     }
+  }
+
+  /** Without a Fitbit, Kilter has no use for access to Google Health, so it gives up any it had. */
+  function finishWithoutFitbit() {
+    disconnectGoogleHealth(); // not awaited: it never fails, and does nothing if Google was never connected
+    goToToday();
   }
 
   async function onEnterSleep() {
@@ -50,7 +59,7 @@ export default function Connect() {
     setError(null);
     try {
       await startManualEntry(uid);
-      router.replace('/today');
+      finishWithoutFitbit();
     } catch (e) {
       if (__DEV__) console.warn('Manual entry failed', e);
       setError("Couldn't set that up. Check your connection and try again.");
@@ -70,7 +79,7 @@ export default function Connect() {
         return;
       }
       await loadDemoData(uid, scenario);
-      router.replace('/today');
+      finishWithoutFitbit();
     } catch (e) {
       if (__DEV__) console.warn('Demo load failed', e);
       setError("Couldn't load the demo data. Check your connection and try again.");
@@ -81,17 +90,23 @@ export default function Connect() {
   return (
     <Screen>
       <Title>Connect your data</Title>
-      <Body muted>Kilter needs a few weeks of daily numbers to learn what's usual for you.</Body>
+      <Body muted>
+        Kilter needs a few weeks of daily numbers to learn what's usual for you. No Fitbit? Demo month, further down, shows
+        the whole app with made-up numbers.
+      </Body>
       {reason === 'expired' && (
         <Notice tone="info">
-          Your Fitbit connection has expired. While Kilter is in testing, Google asks you to sign in again every 7
-          days. Tap "Connect Fitbit" to keep going.
+          Connect your Fitbit again to get new numbers. Google asks for this every 7 days while Kilter is in testing, and
+          after you sign out.
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
       <View style={styles.fitbit}>
         <Text style={styles.fitbitTitle}>Use your Fitbit</Text>
-        <Text style={styles.fitbitText}>Through Google Health. Kilter only asks to read sleep and heart data.</Text>
+        <Text style={styles.fitbitText}>
+          Through Google Health, read-only. Google's permission covers more than Kilter needs. Kilter only reads your
+          sleep, resting heart rate and HRV, and doesn't keep your Google name or email.
+        </Text>
         <Button title="Connect Fitbit" onPress={onConnectFitbit} loading={busy === 'fitbit'} disabled={!!busy} compact />
       </View>
       <View style={styles.option}>
@@ -106,8 +121,8 @@ export default function Connect() {
           compact
         />
       </View>
-      <Text style={styles.optionTitle}>Just looking?</Text>
-      <Body muted>Explore with a made-up month. No Google login needed.</Body>
+      <Text style={styles.optionTitle}>Demo month</Text>
+      <Body muted>Just looking? Pick a made-up month. No Fitbit or Google login needed.</Body>
       <List>
         {(Object.keys(DEMO_SCENARIOS) as DemoScenario[]).map((scenario) => (
           <ListRow
@@ -135,9 +150,13 @@ export default function Connect() {
       )}
       {/* Set when this screen was opened from inside the app, or Fitbit connected with nothing to import. */}
       {profile?.source && (
-        <Button title="Go to Today" variant="link" onPress={() => router.replace('/today')} disabled={!!busy} />
+        <Button title="Go to Today" variant="link" onPress={goToToday} disabled={!!busy} />
       )}
-      <Text style={styles.footnote}>Fitbit and demo data replace the daily numbers stored before. Sleep you entered yourself is kept when you connect a Fitbit.</Text>
+      {!profile?.source && <AccountLinks disabled={!!busy} />}
+      <Text style={styles.footnote}>
+        Fitbit and demo data replace the daily numbers stored before. With a Fitbit, sleep you entered yourself is kept for
+        nights the Fitbit has none.
+      </Text>
     </Screen>
   );
 }

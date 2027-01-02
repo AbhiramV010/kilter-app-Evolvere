@@ -1,14 +1,14 @@
 jest.mock('../src/lib/data', () => ({
   hasDemoDays: jest.fn(),
   replaceDays: jest.fn(),
-  saveDays: jest.fn(),
+  saveFitbitDays: jest.fn(),
   updateUserDoc: jest.fn(),
 }));
 jest.mock('../src/lib/googleHealth', () => ({ connectGoogleHealth: jest.fn(), fetchDailyMetrics: jest.fn() }));
 
 import { hasDemoDays, replaceDays, updateUserDoc } from '../src/lib/data';
 import { fetchDailyMetrics } from '../src/lib/googleHealth';
-import { connectAndImportGoogleHealth } from '../src/lib/sync';
+import { connectAndImportGoogleHealth, refreshGoogleHealth } from '../src/lib/sync';
 
 const day = { date: '2026-12-20', sleepMin: 440, restingHr: 62, hrv: 45 };
 
@@ -44,4 +44,13 @@ describe('connecting Fitbit', () => {
     await connectAndImportGoogleHealth('u1');
     expect(updateUserDoc).not.toHaveBeenCalled();
   });
+});
+
+it('shares one Fitbit refresh between overlapping calls', async () => {
+  jest.resetAllMocks();
+  jest.mocked(fetchDailyMetrics).mockResolvedValue([]);
+  await Promise.all([refreshGoogleHealth('u1'), refreshGoogleHealth('u1')]);
+  expect(fetchDailyMetrics).toHaveBeenCalledTimes(1);
+  await refreshGoogleHealth('u1');
+  expect(fetchDailyMetrics).toHaveBeenCalledTimes(2);
 });

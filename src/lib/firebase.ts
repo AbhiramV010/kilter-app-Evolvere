@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, getReactNativePersistence, initializeAuth, type Auth } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, disableNetwork, enableNetwork, getFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -17,7 +17,7 @@ const firebaseConfig = {
 };
 
 const missing = Object.entries(firebaseConfig)
-  .filter(([, value]) => !value)
+  .filter(([, value]) => !value || value.startsWith('your-')) // empty, or still a placeholder from .env.example
   .map(([key]) => key);
 if (missing.length) {
   throw new Error(
@@ -40,6 +40,21 @@ function createAuth(): Auth {
 
 export const auth: Auth = createAuth();
 export const db: Firestore = getFirestore(app);
+
+let reconnecting: Promise<void> | null = null;
+
+/**
+ * Makes Firestore connect again right away. It can't tell when the phone is back online, and by
+ * itself waits up to 90 seconds between attempts. Overlapping calls share one attempt.
+ */
+export function reconnect(): Promise<void> {
+  reconnecting ??= disableNetwork(db)
+    .then(() => enableNetwork(db))
+    .finally(() => {
+      reconnecting = null;
+    });
+  return reconnecting;
+}
 
 // Optional, dev only: point at the local Firebase emulators instead of the real project
 // (npm run emulators). 127.0.0.1 works on the Android emulator after `adb reverse`.

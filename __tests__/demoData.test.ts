@@ -1,4 +1,4 @@
-import { computeBaseline, evaluate, isDayOff, offMetrics } from '../src/lib/baseline';
+import { computeUsual, evaluate, isDayOff, offMetrics } from '../src/lib/usual';
 import { DEMO_DAYS, generateDemoDays } from '../src/lib/demoData';
 import type { DemoScenario } from '../src/lib/types';
 
@@ -15,13 +15,13 @@ describe.each(SCENARIOS)('demo data: %s', (scenario) => {
   });
 
   it('is centred on realistic values', () => {
-    const baseline = computeBaseline(days);
-    expect(baseline.sleepMin).toBeGreaterThan(420);
-    expect(baseline.sleepMin).toBeLessThan(460);
-    expect(baseline.restingHr).toBeGreaterThanOrEqual(60);
-    expect(baseline.restingHr).toBeLessThanOrEqual(64);
-    expect(baseline.hrv).toBeGreaterThan(41);
-    expect(baseline.hrv).toBeLessThan(49);
+    const usual = computeUsual(days);
+    expect(usual.sleepMin).toBeGreaterThan(420);
+    expect(usual.sleepMin).toBeLessThan(460);
+    expect(usual.restingHr).toBeGreaterThanOrEqual(60);
+    expect(usual.restingHr).toBeLessThanOrEqual(64);
+    expect(usual.hrv).toBeGreaterThan(41);
+    expect(usual.hrv).toBeLessThan(49);
   });
 
   it('is the same every time for the same date', () => {
@@ -32,10 +32,10 @@ describe.each(SCENARIOS)('demo data: %s', (scenario) => {
 /** Checks that exactly days[from..to) are off, each on all three metrics. */
 function expectOffDays(scenario: DemoScenario, from: number, to: number) {
   const days = generateDemoDays(scenario, END);
-  const { baseline } = evaluate(days, END);
+  const { usual } = evaluate(days, END);
   days.forEach((day, i) => {
-    if (i >= from && i < to) expect(offMetrics(day, baseline)).toEqual(['sleepMin', 'restingHr', 'hrv']);
-    else expect(isDayOff(day, baseline)).toBe(false);
+    if (i >= from && i < to) expect(offMetrics(day, usual)).toEqual(['sleepMin', 'restingHr', 'hrv']);
+    else expect(isDayOff(day, usual)).toBe(false);
   });
 }
 

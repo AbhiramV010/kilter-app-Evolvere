@@ -1,4 +1,4 @@
-import { evaluate } from '../src/lib/baseline';
+import { evaluate } from '../src/lib/usual';
 import { addDays } from '../src/lib/dates';
 import { MAX_SLEEP_MIN, clampSleep, keepManualSleep, startingSleep } from '../src/lib/manualSleep';
 
@@ -26,7 +26,7 @@ describe('importing Fitbit days over typed-in sleep', () => {
   });
 });
 
-describe('baseline with sleep only', () => {
+describe('usual values with sleep only', () => {
   const today = '2026-12-20';
   const days = (lastThree: number) =>
     Array.from({ length: 12 }, (_, i) => ({
@@ -39,7 +39,7 @@ describe('baseline with sleep only', () => {
   it('flags 3 short nights and leaves heart values empty', () => {
     const result = evaluate(days(300), today);
     expect(result.flagged).toBe(true);
-    expect(result.baseline).toEqual({ sleepMin: 450, restingHr: null, hrv: null });
+    expect(result.usual).toEqual({ sleepMin: 450, restingHr: null, hrv: null });
   });
   it('does not flag usual nights', () => {
     expect(evaluate(days(450), today).flagged).toBe(false);

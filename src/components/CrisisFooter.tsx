@@ -14,7 +14,7 @@ export function CrisisFooter() {
       <Text style={styles.text}>
         Need help now?{' '}
         <Text style={styles.link} accessibilityRole="link" onPress={() => open(helpline.call)}>
-          Call
+          Call 9-8-8
         </Text>{' '}
         or{' '}
         <Text style={styles.link} accessibilityRole="link" onPress={() => open(helpline.text)}>
@@ -36,6 +36,6 @@ export function CrisisFooter() {
 
 const styles = StyleSheet.create({
   footer: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.surface },
-  text: { ...type.caption, lineHeight: 20, color: colors.onSurfaceVariant, textAlign: 'center' },
+  text: { ...type.caption, lineHeight: 28, color: colors.onSurfaceVariant, textAlign: 'center' }, // tall lines make the links easier to hit
   link: { color: colors.primary, textDecorationLine: 'underline' },
 });

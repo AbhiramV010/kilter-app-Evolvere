@@ -16,7 +16,7 @@ export interface DayMetrics {
 }
 
 /** The user's "normal": the median of each metric over the window. */
-export interface Baseline {
+export interface UsualValues {
   sleepMin: number | null;
   restingHr: number | null;
   hrv: number | null;
@@ -29,7 +29,7 @@ export interface Profile {
   displayName?: string | null;
   source?: DataSource | null;
   demoScenario?: DemoScenario | null; // which made-up month is loaded
-  baseline?: Baseline | null;
+  baseline?: UsualValues | null; // the usual values; keeps its first name because firestore.rules and stored profiles use it
   consentedAt?: unknown; // Firestore Timestamp; only checked for presence
   isAdult?: boolean; // 18 or older, asked on the consent screen
   consentScope?: ConsentScope; // what the consent text said Gemini may see

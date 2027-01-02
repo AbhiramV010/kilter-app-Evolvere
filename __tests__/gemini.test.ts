@@ -48,6 +48,32 @@ describe('parseGeminiResponse', () => {
     expect(parse({ reason: 'It helps with insomnia.' })).toBeNull();
   });
 
+  it.each([
+    'You may have anxiety.',
+    'This looks like burnout.',
+    'Ask about medication for this.',
+    'Consider talking to a psychiatrist.',
+    'You might be getting sick.',
+    'Call 1-800-555-0199 now.',
+    'Text 686868 for help.',
+    'Call 911 if it gets worse.',
+    'See www.example.com for more.',
+    'Try example.ca tonight.',
+  ])('rejects a summary with a condition, a treatment, a number to call or a link: %s', (summary) => {
+    expect(parse({ summary })).toBeNull();
+  });
+
+  it.each([
+    'You slept 380 minutes, 60 under your usual 440, and your heart rate was 70 bpm.',
+    'You slept 340-360 minutes most nights, less than your usual 440.',
+  ])('accepts ordinary numbers in a summary: %s', (summary) => {
+    expect(parse({ summary })?.summary).toBe(summary);
+  });
+
+  it('rejects a summary that is too long to show, even in few words', () => {
+    expect(parse({ summary: 'a'.repeat(500) })).toBeNull();
+  });
+
   it('only accepts reasons under 15 words', () => {
     expect(parse({ reason: words(14) })?.reason).toBe(words(14));
     expect(parse({ reason: words(15) })).toBeNull();
@@ -64,7 +90,7 @@ describe('buildPrompt', () => {
       { date: '2026-12-19', sleepMin: 300, restingHr: 70, hrv: 30 },
       { date: '2026-12-20', sleepMin: null, restingHr: 71, hrv: 31 },
     ],
-    baseline: { sleepMin: 440, restingHr: 62, hrv: 45 },
+    usual: { sleepMin: 440, restingHr: 62, hrv: 45 },
     mood: 2,
     options: ['sleep', 'low-energy'],
   });

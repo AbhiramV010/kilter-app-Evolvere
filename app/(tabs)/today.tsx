@@ -5,7 +5,7 @@ import { BarChart } from '../../src/components/MetricChart';
 import { SleepEntry } from '../../src/components/SleepEntry';
 import { Body, Button, LoadingScreen, Notice, Screen } from '../../src/components/ui';
 import { THRESHOLDS } from '../../src/config/thresholds';
-import { compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/baseline';
+import { METRICS, compareToUsual, evaluate, isDayOff, isMetricOff, type Evaluation } from '../../src/lib/usual';
 import { addDays, dateRange, shortLabel, todayKey } from '../../src/lib/dates';
 import { METRIC_TITLES, formatMetric, usualText } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
@@ -16,12 +16,15 @@ import { card, colors, dataColors, fonts, shape, ripple, spacing, type } from '.
 const CHART_DAYS = 14;
 
 /** Says how things are going, so the numbers below are the detail. Keep these short: they must fit on one line. */
-function headline({ latest, flagged, offStreak, learning, stale, baseline }: Evaluation): string {
+function headline({ latest, flagged, offStreak, learning, stale, usual }: Evaluation): string {
   if (!latest) return 'No numbers yet';
   if (flagged) return `${offStreak} days off your usual`;
   if (stale) return 'No recent numbers';
   if (learning) return 'Learning your usual';
-  return isDayOff(latest, baseline) ? 'A bit off your usual' : 'Close to your usual';
+  if (isDayOff(latest, usual)) return 'A bit off your usual';
+  // Hours of extra sleep never count as "off", but they aren't close to usual either.
+  const isClose = METRICS.every((m) => !['lower', 'higher'].includes(compareToUsual(m, latest[m], usual[m])));
+  return isClose ? 'Close to your usual' : 'Different from usual';
 }
 
 /** A big value with its units, and the spaces between, in the text font: "4 h 43 min". */
@@ -72,18 +75,19 @@ export default function Today() {
   const { user, profile } = useSession();
   const isManual = profile?.source === 'manual';
   const [editingSleep, setEditingSleep] = useState(false);
-  const { days, checkIns, loading, refreshing, error, reload } = useUserData({ syncGoogle: true });
+  const { days, checkIns, loaded, loading, refreshing, error, reload } = useUserData({ syncGoogle: true });
 
   if (loading) return <LoadingScreen label="Loading your numbers…" />;
 
   const result = evaluate(days, todayKey());
-  const { latest, baseline, flagged, learning, daysWithData } = result;
+  const { latest, usual, flagged, learning, daysWithData } = result;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const today = new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
   // Once they've checked in today, swap the invitation for a quiet thank-you.
   const checkedInToday = checkIns.some((c) => c.date === todayKey());
   const canCheckIn = !!latest && !checkedInToday;
   const todaysSleep = byDate.get(todayKey())?.sleepMin ?? null;
+  const nothingLoaded = !loaded; // the numbers may well exist, so don't say there are none
   const openCheckIn = () => router.push('/check-in');
 
   return (
@@ -93,11 +97,11 @@ export default function Today() {
         {profile?.source === 'demo' && <Text style={styles.metaText}>Demo data</Text>}
       </View>
       <Text style={styles.headline} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-        {headline(result)}
+        {nothingLoaded ? 'Numbers not loaded' : headline(result)}
       </Text>
       {error && <Notice>{error}</Notice>}
 
-      {learning && (
+      {learning && !nothingLoaded && (
         <View style={styles.learning}>
           <View style={styles.steps}>
             {Array.from({ length: THRESHOLDS.minDaysBeforeFlags }, (_, i) => (
@@ -110,11 +114,11 @@ export default function Today() {
           </Body>
         </View>
       )}
-      {isManual && user && (todaysSleep == null || editingSleep) && (
+      {isManual && user && !nothingLoaded && (todaysSleep == null || editingSleep) && (
         <SleepEntry
           uid={user.uid}
           saved={todaysSleep}
-          usual={baseline.sleepMin}
+          usual={usual.sleepMin}
           onSaved={() => {
             setEditingSleep(false);
             reload();
@@ -122,7 +126,7 @@ export default function Today() {
           onCancel={editingSleep ? () => setEditingSleep(false) : undefined}
         />
       )}
-      {!latest && !isManual && <Body muted>Once your Fitbit syncs, your numbers will appear here. Pull down to check again.</Body>}
+      {!latest && !isManual && !nothingLoaded && <Body muted>Once your Fitbit syncs, your numbers will appear here. Pull down to check again.</Body>}
 
       {canCheckIn && flagged && (
         <View style={styles.invite}>
@@ -131,7 +135,12 @@ export default function Today() {
           <Button title="Check in" compact onPress={openCheckIn} style={styles.inviteButton} />
         </View>
       )}
-      {checkedInToday && <Body muted>Thanks for checking in today. Your summary is in History.</Body>}
+      {checkedInToday && (
+        <>
+          <Body muted>Thanks for checking in today. Your summary is in History.</Body>
+          <Button title="Check in again" variant="secondary" compact onPress={openCheckIn} style={styles.checkInAgain} />
+        </>
+      )}
 
       {latest && (
         <>
@@ -150,23 +159,23 @@ export default function Today() {
               metric="sleepMin"
               value={latest.sleepMin}
               big
-              off={isMetricOff('sleepMin', latest.sleepMin, baseline.sleepMin)}
+              off={isMetricOff('sleepMin', latest.sleepMin, usual.sleepMin)}
             />
             <Text style={styles.compare}>
               {usualText(
                 'sleepMin',
                 latest.sleepMin,
-                baseline.sleepMin,
-                compareToUsual('sleepMin', latest.sleepMin, baseline.sleepMin),
+                usual.sleepMin,
+                compareToUsual('sleepMin', latest.sleepMin, usual.sleepMin),
               )}
             </Text>
             <View style={styles.sleepChart}>
               <BarChart
                 height={112}
-                usual={baseline.sleepMin}
+                usual={usual.sleepMin}
                 points={dateRange(addDays(latest.date, -(CHART_DAYS - 1)), latest.date).map((date) => {
                   const value = byDate.get(date)?.sleepMin ?? null;
-                  return { date, value, off: isMetricOff('sleepMin', value, baseline.sleepMin) };
+                  return { date, value, off: isMetricOff('sleepMin', value, usual.sleepMin) };
                 })}
               />
             </View>
@@ -185,9 +194,9 @@ export default function Today() {
       ) : (
         latest && (
           <View style={styles.tiles}>
-            <Tile metric="restingHr" latest={latest} usual={baseline.restingHr} />
+            <Tile metric="restingHr" latest={latest} usual={usual.restingHr} />
             <View style={styles.tileDivider} />
-            <Tile metric="hrv" latest={latest} usual={baseline.hrv} />
+            <Tile metric="hrv" latest={latest} usual={usual.hrv} />
           </View>
         )
       )}
@@ -214,6 +223,7 @@ const styles = StyleSheet.create({
   inviteText: { ...type.body, color: colors.onPrimaryContainer, marginBottom: spacing.md },
   inviteButton: { marginBottom: 0 },
   checkIn: { marginTop: spacing.lg, marginBottom: 0 },
+  checkInAgain: { marginBottom: spacing.lg },
   // Sleep sits straight on the paper: its size does the work of a card.
   sleep: { paddingVertical: spacing.sm, marginBottom: spacing.lg },
   sleepChart: { marginTop: spacing.lg },

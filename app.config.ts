@@ -10,21 +10,29 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
+  web: { favicon: './assets/favicon.png' },
   android: {
     // Must match the Android app in Firebase and the Android OAuth client in Google Cloud,
     // so it keeps the app's old name.
     package: 'com.baseline.app',
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON || './google-services.json',
+    // Keeps the saved sign-in and any other app data out of Google Drive backups.
+    allowBackup: false,
+    // Expo adds these to every app. Kilter uses none of them. (Dev builds get the overlay one back.)
+    blockedPermissions: [
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    ],
     adaptiveIcon: {
-      backgroundColor: '#3D5AFE',
+      backgroundColor: '#A1D0C1', // the app's green, as in src/components/Brand.tsx
       foregroundImage: './assets/android-icon-foreground.png',
-      backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
   },
   plugins: [
-    'expo-router',
+    ['expo-router', { sitemap: false }], // the generated list of screens has no crisis footer
     '@react-native-firebase/app',
     '@react-native-firebase/app-check',
     '@react-native-google-signin/google-signin',

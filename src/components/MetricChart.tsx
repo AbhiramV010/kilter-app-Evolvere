@@ -60,15 +60,7 @@ const HEIGHT = 240;
 const LABEL_WIDTH = 56;
 
 /** Line over the usual range, labelled at the edges of the range. */
-export function LineChart({
-  points,
-  band,
-  formatValue,
-}: {
-  points: ChartPoint[];
-  band: { low: number; high: number } | null;
-  formatValue: (v: number) => string;
-}) {
+export function LineChart({ points, band }: { points: ChartPoint[]; band: { low: number; high: number } | null }) {
   const [width, setWidth] = useState(0);
   const values = points.map((p) => p.value).filter((v): v is number => v != null);
   const min = Math.min(...values, ...(band ? [band.low] : []));
@@ -82,7 +74,11 @@ export function LineChart({
   let d = '';
   let penDown = false;
   points.forEach((p, i) => {
-    if (p.value != null) d += `${penDown ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `;
+    if (p.value != null) {
+      const at = `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`;
+      // The tiny line puts a dot where a reading has gaps on both sides; a move alone draws nothing.
+      d += penDown ? `L${at} ` : `M${at} h0.01 `;
+    }
     penDown = p.value != null;
   });
 
@@ -110,7 +106,7 @@ export function LineChart({
                   fill={colors.onSurfaceVariant}
                   textAnchor="end"
                 >
-                  {formatValue(edge)}
+                  {String(Math.round(edge))}
                 </SvgText>
               ))}
             </>

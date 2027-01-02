@@ -5,12 +5,14 @@ import { disconnectGoogleHealth } from './googleHealth';
 /**
  * Deletes the user's data and their sign-in account. The password is checked first, so a wrong
  * password or a refused account deletion can't leave things half deleted. The data goes before
- * the account, because only a signed-in user may delete their own data.
+ * the account, because only a signed-in user may delete their own data. Returns whether Google
+ * confirmed that Kilter's access to the user's Fitbit data is gone.
  */
-export async function deleteEverything(uid: string, password: string, onConfirmed: () => void): Promise<void> {
+export async function deleteEverything(uid: string, password: string, onConfirmed: () => void): Promise<boolean> {
   await confirmPassword(password);
   onConfirmed();
-  await disconnectGoogleHealth();
+  const googleRevoked = await disconnectGoogleHealth();
   await deleteAllUserData(uid);
   await deleteAccount();
+  return googleRevoked;
 }

@@ -83,7 +83,9 @@ npm-debug.*
 
 # Secrets and local config
 .env
-.env*.local
+.env.*
+!.env.example
+client_secret*.json
 *.p8
 *.p12
 *.key
@@ -95,6 +97,3 @@ service-account*.json
 
 # AI agent files
 AGENTS.md
-
-# To be rewritten later
-/README.md
