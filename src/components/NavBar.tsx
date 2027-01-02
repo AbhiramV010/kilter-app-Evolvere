@@ -30,7 +30,8 @@ export function NavBar({ state, descriptors, emitter, navigateToTab }: NavBarPro
             android_ripple={{ ...ripple, borderless: true, radius: 48 }}
             style={styles.item}
           >
-            <View style={[styles.indicator, active && { backgroundColor: colors.secondaryContainer }]}>
+            {/* Solid when inactive too: going from no colour to a colour drops the rounded corners on Android. */}
+            <View style={[styles.indicator, { backgroundColor: active ? colors.secondaryContainer : colors.surfaceContainer }]}>
               <Icon name={ICONS[route.name]} color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant} />
             </View>
             <Text style={[styles.label, active && { color: colors.onSurface }]}>{label}</Text>

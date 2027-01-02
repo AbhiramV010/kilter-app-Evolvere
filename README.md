@@ -6,6 +6,16 @@ Kilter is an Android app for students. It learns what is usual for you from your
 
 It is a take-home project for the EVOLVERE Mental Health dev team.
 
+## Screenshots
+
+Taken on a Pixel 8 with the Exam crunch demo month.
+
+| Today | Check-in | Suggestion |
+|---|---|---|
+| <img src="docs/screenshots/today.png" alt="Today screen" width="220"> | <img src="docs/screenshots/check-in.png" alt="Check-in screen" width="220"> | <img src="docs/screenshots/result.png" alt="Suggestion screen" width="220"> |
+| **Crisis lines** | **History** | **Tools** |
+| <img src="docs/screenshots/crisis.png" alt="Crisis lines screen" width="220"> | <img src="docs/screenshots/history.png" alt="History screen" width="220"> | <img src="docs/screenshots/tools.png" alt="Tools screen" width="220"> |
+
 ## Why I built it
 
 Most check-in apps wait for you to open them. Kilter uses wearable data as an early signal, so it can offer a check-in when your numbers have been off your usual for a few days. The router follows EVOLVERE's goal of guiding students to the right feature, and the same pattern could point to articles, challenges or a forum.
@@ -87,10 +97,6 @@ src/lib/          Auth, data, usual values, Gemini, Google Health
 __tests__/        Jest tests
 firestore.rules   Each user can reach only their own data
 ```
-
-## How it was built
-
-TODO: Abhiram to write this section.
 
 ## License
 
